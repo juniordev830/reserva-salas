@@ -1,5 +1,7 @@
 # Reserva Salas
 
+**Navegação** · [Estado atual](#estado-atual) · [Funcionalidades da agenda detalhada](#funcionalidades-da-agenda-detalhada) · [Tecnologias implementadas](#tecnologias-implementadas) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Reserva de salas e equipamentos com controle de conflitos, agenda diária, consulta de disponibilidade e persistência local em JSON.
 
 ## Estado atual
@@ -54,3 +56,9 @@ Ainda não definida.
 ## Documentação para manutenção
 
 O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão, pontos críticos e critérios para revisar a próxima alteração.
+
+## Código e roteiro de estudo
+
+Como confirmaria que uma reserva restaurada do disco respeita as mesmas regras de uma reserva nova? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
