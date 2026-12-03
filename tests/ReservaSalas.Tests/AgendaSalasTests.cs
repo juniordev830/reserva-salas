@@ -180,6 +180,46 @@ public static class AgendaSalasTests
         }
     }
 
+    private static void PersistenciaPreservaIdsCancelados()
+    {
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-ids-");
+        var destino = Path.Combine(pasta.FullName, "agenda.json");
+        try
+        {
+            var agenda = NovaAgenda();
+            var primeira = agenda.Reservar("sala-a", "Ana", Hora(9), Hora(10), 2);
+            var ultima = agenda.Reservar("sala-a", "Bia", Hora(10), Hora(11), 2);
+            agenda.Cancelar(ultima.Id);
+            ArquivoAgenda.Salvar(agenda, destino);
+
+            var carregada = ArquivoAgenda.Carregar(destino);
+            var seguinte = carregada.Reservar("sala-a", "Caio", Hora(10), Hora(11), 2);
+            Verificar(seguinte.Id == 3, "após recarregar, não reutiliza ID cancelado");
+            carregada.Cancelar(primeira.Id);
+            carregada.Cancelar(seguinte.Id);
+            ArquivoAgenda.Salvar(carregada, destino);
+            var vazia = ArquivoAgenda.Carregar(destino);
+            Verificar(vazia.Reservar("sala-a", "Davi", Hora(10), Hora(11), 2).Id == 4,
+                "sequência é mantida também quando a agenda fica vazia");
+
+            File.WriteAllText(destino, """
+                {"Versao":1,"Recursos":[{"Codigo":"sala-a","Descricao":"Sala","Capacidade":8}],"Reservas":[]}
+                """);
+            var legado = ArquivoAgenda.Carregar(destino);
+            Verificar(legado.Reservar("sala-a", "Lia", Hora(9), Hora(10), 1).Id == 1,
+                "snapshots anteriores sem Próximo ID continuam legíveis");
+
+            ArquivoAgenda.Salvar(legado, destino);
+            var invalido = File.ReadAllText(destino).Replace("\"ProximoId\": 2", "\"ProximoId\": 1");
+            File.WriteAllText(destino, invalido);
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
+        }
+        finally
+        {
+            pasta.Delete(recursive: true);
+        }
+    }
+
     public static void Executar()
     {
         CadastroDeRecursos();
@@ -187,6 +227,7 @@ public static class AgendaSalasTests
         ReagendamentoAtomico();
         ConsultasEHorariosLivres();
         PersistenciaLocal();
+        PersistenciaPreservaIdsCancelados();
         Console.WriteLine($"AgendaSalas: {_checks} verificações aprovadas.");
     }
 }
