@@ -11,7 +11,7 @@ public static class ArquivoAgenda
 {
     private const int LimiteBytes = 1_000_000;
     private sealed record Documento(
-        int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas);
+        int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas, int? ProximoId = null);
 
     private static readonly JsonSerializerOptions Opcoes = new()
     {
@@ -37,7 +37,7 @@ public static class ArquivoAgenda
             throw new InvalidDataException("Versão ou estrutura inválida.");
         try
         {
-            return AgendaSalas.Restaurar(documento.Recursos, documento.Reservas);
+            return AgendaSalas.Restaurar(documento.Recursos, documento.Reservas, documento.ProximoId);
         }
         catch (Exception error) when (
             error is ArgumentException or InvalidOperationException
@@ -68,7 +68,7 @@ public static class ArquivoAgenda
         ArgumentNullException.ThrowIfNull(agenda);
         ValidarCaminho(caminho);
         var documento = new Documento(1,
-            agenda.Recursos().ToArray(), agenda.Reservas().ToArray());
+            agenda.Recursos().ToArray(), agenda.Reservas().ToArray(), agenda.ProximoId);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(documento, Opcoes);
         if (bytes.Length > LimiteBytes)
             throw new InvalidDataException("O arquivo ultrapassa 1 MB.");

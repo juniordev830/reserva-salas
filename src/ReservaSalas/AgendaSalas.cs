@@ -40,6 +40,8 @@ public sealed class AgendaSalas
     private readonly List<ReservaDetalhada> _reservas = [];
     private int _proximoId = 1;
 
+    internal int ProximoId => _proximoId;
+
     public IReadOnlyList<RecursoInfo> Recursos() =>
         _recursos.Values.OrderBy(r => r.Codigo, StringComparer.OrdinalIgnoreCase).ToArray();
 
@@ -107,9 +109,12 @@ public sealed class AgendaSalas
         DateTimeOffset fim, int participantes)
     {
         ValidarReserva(codigo, responsavel, inicio, fim, participantes);
-        var booking = new ReservaDetalhada(_proximoId++, BuscarRecurso(codigo).Codigo,
+        if (_proximoId == int.MaxValue)
+            throw new InvalidOperationException("A sequência de reservas atingiu seu limite.");
+        var booking = new ReservaDetalhada(_proximoId, BuscarRecurso(codigo).Codigo,
             responsavel.Trim(), inicio, fim, participantes);
         _reservas.Add(booking);
+        _proximoId++;
         return booking;
     }
 
@@ -186,7 +191,12 @@ public sealed class AgendaSalas
 
     // Used only by controlled local snapshot loader; retains original identifiers.
     public static AgendaSalas Restaurar(
-        IEnumerable<RecursoInfo> recursos, IEnumerable<ReservaDetalhada> reservas)
+        IEnumerable<RecursoInfo> recursos, IEnumerable<ReservaDetalhada> reservas) =>
+        Restaurar(recursos, reservas, null);
+
+    internal static AgendaSalas Restaurar(
+        IEnumerable<RecursoInfo> recursos, IEnumerable<ReservaDetalhada> reservas,
+        int? proximoId)
     {
         var agenda = new AgendaSalas();
         foreach (var recurso in recursos)
@@ -203,6 +213,12 @@ public sealed class AgendaSalas
             };
             agenda._reservas.Add(normalizado);
             agenda._proximoId = checked(r.Id + 1);
+        }
+        if (proximoId is int proximo)
+        {
+            if (proximo < agenda._proximoId)
+                throw new InvalidDataException("O próximo identificador de reserva é inválido.");
+            agenda._proximoId = proximo;
         }
         return agenda;
     }
