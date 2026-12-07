@@ -13,6 +13,7 @@ Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em mem
 - Recursos com código, descrição e capacidade (1 a 500 pessoas).
 - Reservas com `DateTimeOffset`, entre 08h e 20h, com duração de 15 minutos a 12 horas.
 - Prevenção de conflitos, reagendamento atômico, cancelamento e filtros.
+- A agenda detalhada move uma reserva para outro recurso via `Reagendar(id, novoRecurso, inicio, fim)`. O ID, o responsável e os participantes são preservados. Se o destino estiver ocupado ou não tiver capacidade suficiente, a reserva original permanece intacta.
 - Consulta de horários livres em intervalos de 30 minutos e resumo de ocupação.
 - Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes.
 
