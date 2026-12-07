@@ -17,6 +17,14 @@ Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em mem
 - Consulta de horários livres em intervalos de 30 minutos e resumo de ocupação.
 - Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes.
 
+### Primeira vaga que comporta o grupo
+
+`PrimeiroHorarioLivre(dia, duracao, deslocamentoFuso, participantes)` sugere
+o primeiro horário de um recurso que comporte o grupo. Se duas opções
+começarem juntas, o código do recurso desempata. A consulta retorna
+código, início e fim (ou `null`) e não cria uma reserva.
+Veja os [critérios de aceitação](docs/specs/primeira-vaga-por-capacidade.md).
+
 ## Tecnologias implementadas
 
 .NET 8 e C#.
