@@ -109,6 +109,49 @@ public static class AgendaSalasTests
         Verificar(agenda.Reservas().Count == 1, "cancelamento selecionado");
     }
 
+    private static void ReagendamentoEntreRecursos()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-B", "Sala de reunião 2", 6);
+        var inicial = agenda.Reservar("sala-A", "Ana", Hora(9), Hora(10), 4);
+        agenda.Reservar("sala-B", "Bia", Hora(9), Hora(10), 3);
+
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.Reagendar(inicial.Id, "projetor", Hora(10), Hora(11)));
+        DeveFalhar<InvalidOperationException>(() =>
+            agenda.Reagendar(inicial.Id, "sala-B", Hora(9), Hora(10)));
+        DeveFalhar<KeyNotFoundException>(() =>
+            agenda.Reagendar(inicial.Id, "inexistente", Hora(10), Hora(11)));
+        Verificar(agenda.Consultar(recurso: "sala-A").Single() == inicial,
+            "falhas preservam a reserva original no recurso inicial");
+
+        var movida = agenda.Reagendar(inicial.Id, "SALA-b", Hora(10), Hora(11));
+        Verificar(movida == (inicial with { CodigoRecurso = "sala-B",
+            Inicio = Hora(10), Fim = Hora(11) }),
+            "transferência preserva identidade, responsável e participantes");
+        Verificar(agenda.Consultar(recurso: "sala-A").Count == 0 &&
+            agenda.Consultar(recurso: "sala-B").Count == 2,
+            "mudança libera o recurso anterior sem duplicar a reserva");
+        Verificar(agenda.HorariosLivres("sala-A", Dia, TimeSpan.FromHours(1), Fuso)
+            .Contains(Hora(9)), "horário original disponível após transferência");
+
+        var pasta = Directory.CreateTempSubdirectory("reserva-transferida-");
+        try
+        {
+            var destino = Path.Combine(pasta.FullName, "agenda.json");
+            ArquivoAgenda.Salvar(agenda, destino);
+            var restaurada = ArquivoAgenda.Carregar(destino);
+            Verificar(restaurada.Consultar(recurso: "sala-B").Last() == movida,
+                "snapshot preserva o novo recurso da reserva");
+            Verificar(restaurada.Reservar("sala-A", "Lia", Hora(9), Hora(10), 2).Id == 3,
+                "transferência não consome um novo ID");
+        }
+        finally
+        {
+            pasta.Delete(recursive: true);
+        }
+    }
+
     private static void ConsultasEHorariosLivres()
     {
         var agenda = NovaAgenda();
@@ -237,6 +280,7 @@ public static class AgendaSalasTests
         CadastroDeRecursos();
         CriacaoEConflitos();
         ReagendamentoAtomico();
+        ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();

@@ -119,14 +119,34 @@ public sealed class AgendaSalas
     }
 
     public ReservaDetalhada Reagendar(
-        int id, DateTimeOffset novoInicio, DateTimeOffset novoFim)
+        int id, DateTimeOffset novoInicio, DateTimeOffset novoFim) =>
+        AplicarReagendamento(id, novoInicio, novoFim, null);
+
+    /// <summary>Altera o recurso e o horário da reserva sem mudar seu ID.</summary>
+    public ReservaDetalhada Reagendar(
+        int id, string novoRecurso, DateTimeOffset novoInicio, DateTimeOffset novoFim)
     {
-        var atual = _reservas.FirstOrDefault(r => r.Id == id) ??
-            throw new KeyNotFoundException("Reserva não encontrada.");
-        ValidarReserva(atual.CodigoRecurso, atual.Responsavel,
-            novoInicio, novoFim, atual.Participantes, id);
-        var atualizado = atual with { Inicio = novoInicio, Fim = novoFim };
+        ArgumentException.ThrowIfNullOrWhiteSpace(novoRecurso);
+        return AplicarReagendamento(id, novoInicio, novoFim, novoRecurso);
+    }
+
+    private ReservaDetalhada AplicarReagendamento(
+        int id, DateTimeOffset novoInicio, DateTimeOffset novoFim, string? novoRecurso)
+    {
         var index = _reservas.FindIndex(r => r.Id == id);
+        if (index < 0)
+            throw new KeyNotFoundException("Reserva não encontrada.");
+
+        var atual = _reservas[index];
+        var destino = BuscarRecurso(novoRecurso ?? atual.CodigoRecurso);
+        ValidarReserva(destino.Codigo, atual.Responsavel,
+            novoInicio, novoFim, atual.Participantes, id);
+        var atualizado = atual with
+        {
+            CodigoRecurso = destino.Codigo,
+            Inicio = novoInicio,
+            Fim = novoFim,
+        };
         _reservas[index] = atualizado;
         return atualizado;
     }
