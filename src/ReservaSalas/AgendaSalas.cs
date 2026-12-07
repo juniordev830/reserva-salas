@@ -28,6 +28,9 @@ public sealed record ResumoAgenda(
     string Recurso, DateOnly Dia, int Quantidade, int MinutosOcupados,
     int Capacidade, int MinutosDisponiveis);
 
+public sealed record HorarioDisponivel(
+    string CodigoRecurso, DateTimeOffset Inicio, DateTimeOffset Fim);
+
 /// <summary>
 /// Agenda de salas independente do núcleo legado ReservaService.
 /// Todo horário é informado com deslocamento explícito (DateTimeOffset).
@@ -176,7 +179,36 @@ public sealed class AgendaSalas
     public IReadOnlyList<DateTimeOffset> HorariosLivres(
         string codigo, DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso)
     {
-        BuscarRecurso(codigo);
+        var recurso = BuscarRecurso(codigo);
+        var (inicio, limite) = JanelaDeDisponibilidade(dia, duracao, deslocamentoFuso);
+        return CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao).ToList();
+    }
+
+    /// <summary>Consulta a primeira vaga que comporta o grupo, sem reservar.</summary>
+    public HorarioDisponivel? PrimeiroHorarioLivre(
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes)
+    {
+        if (participantes is < 1 or > 500)
+            throw new ArgumentOutOfRangeException(nameof(participantes));
+        var (inicio, limite) = JanelaDeDisponibilidade(dia, duracao, deslocamentoFuso);
+        HorarioDisponivel? melhor = null;
+        foreach (var recurso in Recursos())
+        {
+            if (recurso.Capacidade < participantes) continue;
+            foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao))
+            {
+                // Recursos já estão ordenados por código, que desempata horários iguais.
+                if (melhor is null || hora < melhor.Inicio)
+                    melhor = new HorarioDisponivel(recurso.Codigo, hora, hora + duracao);
+                break;
+            }
+        }
+        return melhor;
+    }
+
+    private static (DateTimeOffset Inicio, DateTimeOffset Limite) JanelaDeDisponibilidade(
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso)
+    {
         if (duracao < TimeSpan.FromMinutes(15) || duracao > TimeSpan.FromHours(12))
             throw new ArgumentOutOfRangeException(nameof(duracao));
         if (deslocamentoFuso < TimeSpan.FromHours(-14) ||
@@ -187,16 +219,20 @@ public sealed class AgendaSalas
             deslocamentoFuso);
         var limite = new DateTimeOffset(dia.ToDateTime(new TimeOnly(20, 0)),
             deslocamentoFuso);
-        var horarios = new List<DateTimeOffset>();
+        return (inicio, limite);
+    }
+
+    private IEnumerable<DateTimeOffset> CalcularHorariosLivres(
+        string codigo, DateTimeOffset inicio, DateTimeOffset limite, TimeSpan duracao)
+    {
         for (var cursor = inicio; cursor + duracao <= limite;
              cursor = cursor.AddMinutes(30))
         {
             if (!_reservas.Any(r =>
                 r.CodigoRecurso.Equals(codigo, StringComparison.OrdinalIgnoreCase) &&
                 r.Conflita(cursor, cursor + duracao)))
-                horarios.Add(cursor);
+                yield return cursor;
         }
-        return horarios;
     }
 
     public ResumoAgenda Resumo(string codigo, DateOnly dia)

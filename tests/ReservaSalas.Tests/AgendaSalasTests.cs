@@ -183,6 +183,52 @@ public static class AgendaSalasTests
         Verificar(resumo.Capacidade == 8, "capacidade no resumo");
     }
 
+    private static void PrimeiraVagaPorCapacidade()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-B", "Sala ampla", 10);
+        var duracao = TimeSpan.FromHours(1);
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8)?.CodigoRecurso == "sala-A",
+            "capacidade exata é suficiente e código desempata");
+        agenda.Reservar("sala-A", "Pessoa fictícia", Hora(8), Hora(9), 8);
+
+        var sugestao = agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8);
+        Verificar(sugestao is not null && sugestao.CodigoRecurso == "sala-B" &&
+            sugestao.Inicio == Hora(8) && sugestao.Fim == Hora(9),
+            "retorna a opção elegível mais cedo e não inclui equipamento menor");
+        Verificar(agenda.Reservas().Count == 1, "consulta não cria uma reserva");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 11) is null,
+            "sem capacidade suficiente não há sugestão");
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 0));
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 501));
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.PrimeiroHorarioLivre(Dia, TimeSpan.Zero, Fuso, 50));
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.PrimeiroHorarioLivre(Dia, duracao, TimeSpan.FromSeconds(30), 50));
+
+        var pasta = Directory.CreateTempSubdirectory("primeira-vaga-");
+        try
+        {
+            var caminho = Path.Combine(pasta.FullName, "agenda.json");
+            ArquivoAgenda.Salvar(agenda, caminho);
+            var antes = File.ReadAllBytes(caminho);
+            var recarregada = ArquivoAgenda.Carregar(caminho);
+            Verificar(recarregada.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8) == sugestao,
+                "a mesma consulta funciona no snapshot restaurado");
+            Verificar(File.ReadAllBytes(caminho).SequenceEqual(antes),
+                "consulta não altera o snapshot");
+            recarregada.Reservar("sala-B", "Pessoa fictícia", Hora(8), Hora(20), 8);
+            Verificar(recarregada.PrimeiroHorarioLivre(Dia, duracao, Fuso, 10) is null,
+                "recurso elegível totalmente ocupado não gera sugestão");
+        }
+        finally
+        {
+            pasta.Delete(recursive: true);
+        }
+    }
+
     private static void PersistenciaLocal()
     {
         var pasta = Path.Combine(Path.GetTempPath(), "gx-agenda-" +
@@ -282,6 +328,7 @@ public static class AgendaSalasTests
         ReagendamentoAtomico();
         ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
+        PrimeiraVagaPorCapacidade();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
         Console.WriteLine($"AgendaSalas: {_checks} verificações aprovadas.");
