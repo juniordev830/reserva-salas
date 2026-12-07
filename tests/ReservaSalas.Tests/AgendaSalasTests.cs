@@ -163,6 +163,18 @@ public static class AgendaSalasTests
                 "sequência restaurada sem colisões de ID");
 
             // Invalid JSON must not be mistaken for an empty agenda.
+            foreach (var (json, campo) in new[]
+            {
+                ("""{"Versao":1,"Recursos":[null],"Reservas":[]}""", "Recurso"),
+                ("""{"Versao":1,"Recursos":[],"Reservas":[null]}""", "Reserva"),
+            })
+            {
+                File.WriteAllText(destino, json);
+                var erro = DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
+                Verificar(erro.Message.Contains(campo) && erro.Message.Contains("posição 1"),
+                    "item nulo identifica a coleção e a posição");
+                Verificar(File.ReadAllText(destino) == json, "backup inválido não é alterado");
+            }
             File.WriteAllText(destino, "{INVALIDO");
             DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
             File.WriteAllText(destino, "{\"Versao\":2,\"Recursos\":[],\"Reservas\":[]}");

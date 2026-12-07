@@ -35,6 +35,12 @@ public static class ArquivoAgenda
         if (documento is null || documento.Versao != 1 ||
             documento.Recursos is null || documento.Reservas is null)
             throw new InvalidDataException("Versão ou estrutura inválida.");
+        int recursoInvalido = Array.FindIndex(documento.Recursos, item => item is null);
+        if (recursoInvalido >= 0)
+            throw new InvalidDataException($"Recurso inválido na posição {recursoInvalido + 1}.");
+        int reservaInvalida = Array.FindIndex(documento.Reservas, item => item is null);
+        if (reservaInvalida >= 0)
+            throw new InvalidDataException($"Reserva inválida na posição {reservaInvalida + 1}.");
         try
         {
             return AgendaSalas.Restaurar(documento.Recursos, documento.Reservas, documento.ProximoId);
