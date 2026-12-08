@@ -25,6 +25,15 @@ começarem juntas, o código do recurso desempata. A consulta retorna
 código, início e fim (ou `null`) e não cria uma reserva.
 Veja os [critérios de aceitação](docs/specs/primeira-vaga-por-capacidade.md).
 
+### Resumo de ocupação no deslocamento da consulta
+
+Use `Resumo(codigo, dia, deslocamentoFuso)` quando o consumidor já conhece o
+deslocamento que define a janela de 08h a 20h. A consulta compara instantes
+absolutos, recorta reservas na abertura e no fechamento e não altera a agenda.
+`Resumo(codigo, dia)` mantém a regra antiga de agrupar pela data da reserva,
+mesmo quando há deslocamentos misturados. Veja a
+[especificação](docs/specs/resumo-por-deslocamento.md).
+
 ## Tecnologias implementadas
 
 .NET 8 e C#.
