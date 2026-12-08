@@ -22,11 +22,18 @@ public static class ArquivoAgenda
     public static AgendaSalas Carregar(string caminho)
     {
         ValidarCaminho(caminho);
-        if (!File.Exists(caminho)) return new AgendaSalas();
         Documento? documento;
         try
         {
             documento = JsonSerializer.Deserialize<Documento>(LerLimitado(caminho), Opcoes);
+        }
+        catch (FileNotFoundException)
+        {
+            return new AgendaSalas();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return new AgendaSalas();
         }
         catch (JsonException error)
         {
