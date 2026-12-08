@@ -15,7 +15,7 @@ Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em mem
 - Prevenção de conflitos, reagendamento atômico, cancelamento e filtros.
 - A agenda detalhada move uma reserva para outro recurso via `Reagendar(id, novoRecurso, inicio, fim)`. O ID, o responsável e os participantes são preservados. Se o destino estiver ocupado ou não tiver capacidade suficiente, a reserva original permanece intacta.
 - Consulta de horários livres em intervalos de 30 minutos e resumo de ocupação.
-- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes.
+- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes. Ao carregar, arquivo ou pasta inexistente inicia uma agenda vazia; uma pasta no lugar do arquivo ou falta de acesso é erro de leitura, não uma agenda vazia.
 
 ### Primeira vaga que comporta o grupo
 

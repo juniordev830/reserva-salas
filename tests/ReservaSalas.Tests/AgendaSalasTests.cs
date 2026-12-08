@@ -335,6 +335,28 @@ public static class AgendaSalasTests
         }
     }
 
+    private static void PersistenciaNaoConfundeFalhaComAusencia()
+    {
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-leitura-");
+        try
+        {
+            var ausente = Path.Combine(pasta.FullName, "agenda.json");
+            var aindaNaoCriada = ArquivoAgenda.Carregar(ausente);
+            Verificar(aindaNaoCriada.Reservas().Count == 0 &&
+                !File.Exists(ausente), "arquivo ausente representa agenda nova, sem gravar");
+
+            var marcador = Path.Combine(pasta.FullName, "preservar.txt");
+            File.WriteAllText(marcador, "arquivo fictício");
+            DeveFalhar<UnauthorizedAccessException>(() => ArquivoAgenda.Carregar(pasta.FullName));
+            Verificar(File.ReadAllText(marcador) == "arquivo fictício",
+                "o erro de leitura não altera os arquivos da pasta");
+        }
+        finally
+        {
+            pasta.Delete(recursive: true);
+        }
+    }
+
     private static void PersistenciaPreservaIdsCancelados()
     {
         var pasta = Directory.CreateTempSubdirectory("gx-agenda-ids-");
@@ -386,6 +408,7 @@ public static class AgendaSalasTests
         PrimeiraVagaPorCapacidade();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
+        PersistenciaNaoConfundeFalhaComAusencia();
         Console.WriteLine($"AgendaSalas: {_checks} verificações aprovadas.");
     }
 }
