@@ -211,6 +211,12 @@ public sealed class AgendaSalas
     {
         if (duracao < TimeSpan.FromMinutes(15) || duracao > TimeSpan.FromHours(12))
             throw new ArgumentOutOfRangeException(nameof(duracao));
+        return JanelaNoOffset(dia, deslocamentoFuso);
+    }
+
+    private static (DateTimeOffset Inicio, DateTimeOffset Limite) JanelaNoOffset(
+        DateOnly dia, TimeSpan deslocamentoFuso)
+    {
         if (deslocamentoFuso < TimeSpan.FromHours(-14) ||
             deslocamentoFuso > TimeSpan.FromHours(14) ||
             deslocamentoFuso.Ticks % TimeSpan.TicksPerMinute != 0)
@@ -243,6 +249,29 @@ public sealed class AgendaSalas
         return new ResumoAgenda(
             recurso.Codigo, dia, marcadas.Count, minutos,
             recurso.Capacidade, 12 * 60 - minutos);
+    }
+
+    /// <summary>Resume as interseções com a janela 08h–20h no deslocamento informado.</summary>
+    public ResumoAgenda Resumo(string codigo, DateOnly dia, TimeSpan deslocamentoFuso)
+    {
+        var recurso = BuscarRecurso(codigo);
+        var (inicio, limite) = JanelaNoOffset(dia, deslocamentoFuso);
+        int quantidade = 0;
+        long ticksOcupados = 0;
+        foreach (var reserva in _reservas)
+        {
+            if (!reserva.CodigoRecurso.Equals(recurso.Codigo, StringComparison.OrdinalIgnoreCase) ||
+                !reserva.Conflita(inicio, limite))
+                continue;
+            var inicioOcupado = reserva.Inicio > inicio ? reserva.Inicio : inicio;
+            var fimOcupado = reserva.Fim < limite ? reserva.Fim : limite;
+            ticksOcupados += (fimOcupado - inicioOcupado).Ticks;
+            quantidade++;
+        }
+
+        int minutos = (int)(ticksOcupados / TimeSpan.TicksPerMinute);
+        return new ResumoAgenda(recurso.Codigo, dia, quantidade, minutos,
+            recurso.Capacidade, (int)(limite - inicio).TotalMinutes - minutos);
     }
 
     // Used only by controlled local snapshot loader; retains original identifiers.

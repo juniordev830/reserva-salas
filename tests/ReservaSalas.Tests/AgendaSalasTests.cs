@@ -183,6 +183,60 @@ public static class AgendaSalasTests
         Verificar(resumo.Capacidade == 8, "capacidade no resumo");
     }
 
+    private static void ResumoPorDeslocamento()
+    {
+        var positivo = TimeSpan.FromHours(6);
+        var negativo = TimeSpan.FromHours(-6);
+        DateTimeOffset Local(DateOnly dia, TimeOnly hora, TimeSpan fuso) =>
+            new(dia.ToDateTime(hora), fuso);
+        var agenda = NovaAgenda();
+        foreach (var fuso in new[] { positivo, negativo })
+            agenda.Reservar("sala-a", "Reserva fictícia",
+                Local(Dia, new TimeOnly(8, 0), fuso), Local(Dia, new TimeOnly(20, 0), fuso), 2);
+        var legado = agenda.Resumo("sala-a", Dia);
+        Verificar(legado == new ResumoAgenda("sala-A", Dia, 2, 1440, 8, -720),
+            "sobrecarga anterior mantém a regra de agregação local e não escolhe um fuso");
+        foreach (var fuso in new[] { positivo, negativo })
+        {
+            var resumo = agenda.Resumo("sala-a", Dia, fuso);
+            Verificar(resumo == new ResumoAgenda("sala-A", Dia, 1, 720, 8, 0),
+                "cada janela absoluta inclui apenas sua reserva adjacente");
+            Verificar(agenda.HorariosLivres("sala-a", Dia, TimeSpan.FromMinutes(30), fuso).Count == 0,
+                "ocupação integral coincide com a consulta de horários livres");
+        }
+
+        var cortes = NovaAgenda();
+        var véspera = Dia.AddDays(-1);
+        var fusoAbertura = TimeSpan.FromMinutes(-390);
+        var fusoFechamento = TimeSpan.FromMinutes(-330);
+        cortes.Reservar("sala-a", "Abertura fictícia",
+            Local(véspera, new TimeOnly(19, 0), fusoAbertura),
+            Local(véspera, new TimeOnly(19, 59, 30), fusoAbertura), 1);
+        cortes.Reservar("sala-a", "Fechamento fictício",
+            Local(Dia, new TimeOnly(8, 0, 30), fusoFechamento),
+            Local(Dia, new TimeOnly(9, 0), fusoFechamento), 1);
+        cortes.Reservar("projetor", "Outro recurso fictício",
+            Local(Dia, new TimeOnly(9, 0), positivo),
+            Local(Dia, new TimeOnly(10, 0), positivo), 1);
+
+        var parcial = cortes.Resumo("SALA-a", Dia, positivo);
+        Verificar(parcial == new ResumoAgenda("sala-A", Dia, 2, 59, 8, 661),
+            "recorta 29m30s em cada ponta, inclusive reserva da véspera, e não soma outro recurso");
+        var livres = cortes.HorariosLivres("sala-a", Dia, TimeSpan.FromMinutes(30), positivo);
+        Verificar(livres.Count == 22 &&
+            livres.First() == Local(Dia, new TimeOnly(8, 30), positivo) &&
+            livres.Last() == Local(Dia, new TimeOnly(19, 0), positivo),
+            "as mesmas pontas estão ocupadas no calendário de disponibilidade");
+        Verificar(cortes.Resumo("sala-a", Dia.AddDays(2), positivo) ==
+            new ResumoAgenda("sala-A", Dia.AddDays(2), 0, 0, 8, 720),
+            "janela sem interseção fica totalmente disponível");
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            cortes.Resumo("sala-a", Dia, TimeSpan.FromHours(15)));
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            cortes.Resumo("sala-a", Dia, TimeSpan.FromSeconds(30)));
+        DeveFalhar<KeyNotFoundException>(() => cortes.Resumo("desconhecida", Dia, positivo));
+    }
+
     private static void PrimeiraVagaPorCapacidade()
     {
         var agenda = NovaAgenda();
@@ -328,6 +382,7 @@ public static class AgendaSalasTests
         ReagendamentoAtomico();
         ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
+        ResumoPorDeslocamento();
         PrimeiraVagaPorCapacidade();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
