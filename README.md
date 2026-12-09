@@ -80,3 +80,10 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão,
 Como confirmaria que uma reserva restaurada do disco respeita as mesmas regras de uma reserva nova? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+Para transferir uma reserva detalhada com o grupo atualizado, use
+`AgendaSalas.Reagendar(id, sala, inicio, fim, participantes)`. A agenda valida
+sala, intervalo e participantes antes de aplicar a mudança, mantendo o ID e
+o responsável. Os outros overloads mantêm a quantidade anterior. O arquivo
+local só é atualizado ao chamar `ArquivoAgenda.Salvar`.
