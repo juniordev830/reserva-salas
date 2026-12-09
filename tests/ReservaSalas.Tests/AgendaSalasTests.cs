@@ -43,6 +43,45 @@ public static class AgendaSalasTests
         return agenda;
     }
 
+    private static void ReagendamentoComGrupoAtualizado()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-b", "Sala fictícia menor", 3);
+        var anterior = agenda.Reservar("sala-A", "Responsável fictício", Hora(9), Hora(10), 6);
+        var ocupada = agenda.Reservar("sala-b", "Outro fictício", Hora(11), Hora(12), 2);
+        var pasta = Path.Combine(Path.GetTempPath(), "agenda-fixture-" + Guid.NewGuid());
+        Directory.CreateDirectory(pasta);
+        try
+        {
+            var caminho = Path.Combine(pasta, "agenda.json");
+            ArquivoAgenda.Salvar(agenda, caminho);
+            var bytesAnteriores = File.ReadAllBytes(caminho);
+            DeveFalhar<ArgumentOutOfRangeException>(() =>
+                agenda.Reagendar(anterior.Id, "sala-b", Hora(10), Hora(11), 4));
+            DeveFalhar<ArgumentOutOfRangeException>(() =>
+                agenda.Reagendar(anterior.Id, "sala-b", Hora(10), Hora(11), 0));
+            DeveFalhar<InvalidOperationException>(() =>
+                agenda.Reagendar(anterior.Id, "sala-b", Hora(11), Hora(12), 2));
+            Verificar(agenda.Reservas().SequenceEqual(new[] { anterior, ocupada }),
+                "transferências rejeitadas preservam ambas as reservas");
+            Verificar(File.ReadAllBytes(caminho).SequenceEqual(bytesAnteriores),
+                "transferências rejeitadas não gravam o arquivo");
+
+            var alterada = agenda.Reagendar(anterior.Id, "SALA-B", Hora(10), Hora(11), 3);
+            Verificar(alterada == anterior with {
+                CodigoRecurso = "sala-b", Inicio = Hora(10), Fim = Hora(11), Participantes = 3
+            }, "transferência mantém ID e responsável e valida apenas os campos finais");
+            Verificar(agenda.Reagendar(anterior.Id, Hora(10), Hora(11)).Participantes == 3,
+                "sobrecarga antiga preserva o novo tamanho do grupo");
+            Verificar(File.ReadAllBytes(caminho).SequenceEqual(bytesAnteriores),
+                "a mudança em memória não grava automaticamente");
+            ArquivoAgenda.Salvar(agenda, caminho);
+            Verificar(ArquivoAgenda.Carregar(caminho).Reservas().Contains(alterada),
+                "arquivo recarrega a mesma reserva transferida");
+        }
+        finally { Directory.Delete(pasta, true); }
+    }
+
     private static void CadastroDeRecursos()
     {
         var agenda = NovaAgenda();
@@ -400,6 +439,7 @@ public static class AgendaSalasTests
     public static void Executar()
     {
         CadastroDeRecursos();
+        ReagendamentoComGrupoAtualizado();
         CriacaoEConflitos();
         ReagendamentoAtomico();
         ReagendamentoEntreRecursos();

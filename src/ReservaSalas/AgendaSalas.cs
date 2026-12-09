@@ -133,8 +133,18 @@ public sealed class AgendaSalas
         return AplicarReagendamento(id, novoInicio, novoFim, novoRecurso);
     }
 
+    /// <summary>Valida e altera o recurso, o intervalo e o tamanho do grupo de uma vez.</summary>
+    public ReservaDetalhada Reagendar(
+        int id, string novoRecurso, DateTimeOffset novoInicio, DateTimeOffset novoFim,
+        int participantes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(novoRecurso);
+        return AplicarReagendamento(id, novoInicio, novoFim, novoRecurso, participantes);
+    }
+
     private ReservaDetalhada AplicarReagendamento(
-        int id, DateTimeOffset novoInicio, DateTimeOffset novoFim, string? novoRecurso)
+        int id, DateTimeOffset novoInicio, DateTimeOffset novoFim, string? novoRecurso,
+        int? participantes = null)
     {
         var index = _reservas.FindIndex(r => r.Id == id);
         if (index < 0)
@@ -142,13 +152,14 @@ public sealed class AgendaSalas
 
         var atual = _reservas[index];
         var destino = BuscarRecurso(novoRecurso ?? atual.CodigoRecurso);
-        ValidarReserva(destino.Codigo, atual.Responsavel,
-            novoInicio, novoFim, atual.Participantes, id);
+        int grupo = participantes ?? atual.Participantes;
+        ValidarReserva(destino.Codigo, atual.Responsavel, novoInicio, novoFim, grupo, id);
         var atualizado = atual with
         {
             CodigoRecurso = destino.Codigo,
             Inicio = novoInicio,
             Fim = novoFim,
+            Participantes = grupo,
         };
         _reservas[index] = atualizado;
         return atualizado;
