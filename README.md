@@ -31,7 +31,8 @@ Use `Resumo(codigo, dia, deslocamentoFuso)` quando o consumidor já conhece o
 deslocamento que define a janela de 08h a 20h. A consulta compara instantes
 absolutos, recorta reservas na abertura e no fechamento e não altera a agenda.
 `Resumo(codigo, dia)` mantém a regra antiga de agrupar pela data da reserva,
-mesmo quando há deslocamentos misturados. Veja a
+mesmo quando há deslocamentos misturados. Ambos os resumos somam as durações
+antes de descartar a fração de minuto do total. Veja a
 [especificação](docs/specs/resumo-por-deslocamento.md).
 
 ## Tecnologias implementadas
