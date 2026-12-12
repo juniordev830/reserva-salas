@@ -222,6 +222,20 @@ public static class AgendaSalasTests
         Verificar(resumo.Capacidade == 8, "capacidade no resumo");
     }
 
+    private static void ResumoPreservaSegundosAteSomar()
+    {
+        var agenda = NovaAgenda();
+        agenda.Reservar("sala-a", "Reserva fictícia A", Hora(9), Hora(9, 15).AddSeconds(45), 1);
+        agenda.Reservar("sala-a", "Reserva fictícia B", Hora(10), Hora(10, 15).AddSeconds(30), 1);
+        agenda.Reservar("projetor", "Outro recurso fictício", Hora(9), Hora(9, 45), 1);
+
+        var esperado = new ResumoAgenda("sala-A", Dia, 2, 31, 8, 689);
+        Verificar(agenda.Resumo("sala-a", Dia) == esperado,
+            "resumo diário soma durações exatas e descarta somente a fração do total");
+        Verificar(agenda.Resumo("sala-a", Dia, Fuso) == esperado,
+            "resumos têm a mesma precisão com reservas inteiras no mesmo fuso");
+    }
+
     private static void ResumoPorDeslocamento()
     {
         var positivo = TimeSpan.FromHours(6);
@@ -445,6 +459,7 @@ public static class AgendaSalasTests
         ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
         ResumoPorDeslocamento();
+        ResumoPreservaSegundosAteSomar();
         PrimeiraVagaPorCapacidade();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();

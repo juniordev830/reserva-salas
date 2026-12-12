@@ -256,7 +256,7 @@ public sealed class AgendaSalas
     {
         var recurso = BuscarRecurso(codigo);
         var marcadas = Consultar(dia, codigo);
-        int minutos = marcadas.Sum(r => (int)r.Duracao.TotalMinutes);
+        int minutos = (int)(marcadas.Sum(r => r.Duracao.Ticks) / TimeSpan.TicksPerMinute);
         return new ResumoAgenda(
             recurso.Codigo, dia, marcadas.Count, minutos,
             recurso.Capacidade, 12 * 60 - minutos);
