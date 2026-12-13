@@ -236,6 +236,48 @@ public static class AgendaSalasTests
             "resumos têm a mesma precisão com reservas inteiras no mesmo fuso");
     }
 
+    private static void ConsultaPorDeslocamento()
+    {
+        var agenda = NovaAgenda();
+        var antes = agenda.Reservar("sala-A", "Equipe fictícia",
+            new(2026, 11, 7, 10, 0, 0, TimeSpan.Zero),
+            new(2026, 11, 7, 11, 0, 0, TimeSpan.Zero), 2);
+        var abertura = agenda.Reservar("sala-A", "Equipe fictícia",
+            new(2026, 11, 7, 11, 0, 0, TimeSpan.Zero),
+            new(2026, 11, 7, 12, 0, 0, TimeSpan.Zero), 2);
+        var outroDia = agenda.Reservar("sala-A", "Equipe fictícia",
+            new(2026, 11, 8, 8, 0, 0, TimeSpan.FromHours(14)),
+            new(2026, 11, 8, 9, 0, 0, TimeSpan.FromHours(14)), 2);
+        var depois = agenda.Reservar("sala-A", "Equipe fictícia",
+            new(2026, 11, 7, 19, 0, 0, TimeSpan.FromHours(-4)),
+            new(2026, 11, 7, 20, 0, 0, TimeSpan.FromHours(-4)), 2);
+        var projetor = agenda.Reservar("projetor", "Outro grupo", Hora(9), Hora(10), 1);
+
+        Verificar(agenda.Consultar(Dia).SequenceEqual(new[] { antes, abertura, projetor, depois }),
+            "a consulta legada continua agrupando pela data armazenada");
+        Verificar(agenda.Consultar(Dia, Fuso).SequenceEqual(new[] { abertura, projetor, outroDia }),
+            "a janela exclui reservas adjacentes e aceita outra data armazenada");
+        Verificar(agenda.Consultar(Dia, Fuso, "SALA-a", "FICTÍCIA").SequenceEqual(new[] { abertura, outroDia }),
+            "a consulta no deslocamento preserva horário original, ordem e filtros");
+        Verificar(agenda.Consultar(Dia, Fuso, responsavel: "Outro").SequenceEqual(new[] { projetor }),
+            "o filtro de responsável pode ser usado sozinho");
+        Verificar(agenda.Consultar(Dia.AddDays(2), Fuso).Count == 0, "dia livre devolve coleção vazia");
+        DeveFalhar<ArgumentOutOfRangeException>(() => agenda.Consultar(Dia, TimeSpan.FromSeconds(1)));
+
+        var caminho = Path.Combine(Path.GetTempPath(), "agenda-consulta-" + Guid.NewGuid() + ".json");
+        try
+        {
+            ArquivoAgenda.Salvar(agenda, caminho);
+            var original = File.ReadAllBytes(caminho);
+            var reaberta = ArquivoAgenda.Carregar(caminho);
+            Verificar(reaberta.Consultar(Dia, Fuso).SequenceEqual(new[] { abertura, projetor, outroDia }),
+                "a consulta do arquivo reaberto mantém a seleção");
+            Verificar(reaberta.Reservas().SequenceEqual(agenda.Reservas()) &&
+                File.ReadAllBytes(caminho).SequenceEqual(original), "consultas não mudam memória ou arquivo");
+        }
+        finally { File.Delete(caminho); }
+    }
+
     private static void ResumoPorDeslocamento()
     {
         var positivo = TimeSpan.FromHours(6);
@@ -458,6 +500,7 @@ public static class AgendaSalasTests
         ReagendamentoAtomico();
         ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
+        ConsultaPorDeslocamento();
         ResumoPorDeslocamento();
         ResumoPreservaSegundosAteSomar();
         PrimeiraVagaPorCapacidade();
