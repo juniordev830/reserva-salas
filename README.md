@@ -22,7 +22,9 @@ Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em mem
 `PrimeiroHorarioLivre(dia, duracao, deslocamentoFuso, participantes)` sugere
 o primeiro horário de um recurso que comporte o grupo. Se duas opções
 começarem juntas, o código do recurso desempata. A consulta retorna
-código, início e fim (ou `null`) e não cria uma reserva.
+código, início e fim (ou `null`) e não cria uma reserva. As sugestões só
+incluem horários que terminam até 20h no deslocamento informado. Uma janela
+representável no último dia do calendário pode ser consultada normalmente.
 Veja os [critérios de aceitação](docs/specs/primeira-vaga-por-capacidade.md).
 
 ### Resumo de ocupação no deslocamento da consulta
