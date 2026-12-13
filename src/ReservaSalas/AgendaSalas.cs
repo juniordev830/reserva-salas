@@ -211,7 +211,12 @@ public sealed class AgendaSalas
 
     /// <summary>Consulta a primeira vaga que comporta o grupo, sem reservar.</summary>
     public HorarioDisponivel? PrimeiroHorarioLivre(
-        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes)
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes) =>
+        PrimeiroHorarioLivre(dia, duracao, deslocamentoFuso, participantes, TimeOnly.MinValue);
+
+    /// <summary>Consulta a primeira vaga a partir de uma hora local inclusiva, sem reservar.</summary>
+    public HorarioDisponivel? PrimeiroHorarioLivre(
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes, TimeOnly aPartirDe)
     {
         if (participantes is < 1 or > 500)
             throw new ArgumentOutOfRangeException(nameof(participantes));
@@ -220,7 +225,7 @@ public sealed class AgendaSalas
         foreach (var recurso in Recursos())
         {
             if (recurso.Capacidade < participantes) continue;
-            foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao))
+            foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao, aPartirDe))
             {
                 // Recursos já estão ordenados por código, que desempata horários iguais.
                 if (melhor is null || hora < melhor.Inicio)
@@ -254,7 +259,8 @@ public sealed class AgendaSalas
     }
 
     private IEnumerable<DateTimeOffset> CalcularHorariosLivres(
-        string codigo, DateTimeOffset inicio, DateTimeOffset limite, TimeSpan duracao)
+        string codigo, DateTimeOffset inicio, DateTimeOffset limite, TimeSpan duracao,
+        TimeOnly aPartirDe = default)
     {
         // Compare durations before constructing instants outside the consultation window.
         var ultimoInicio = limite - inicio - duracao;
@@ -262,6 +268,7 @@ public sealed class AgendaSalas
         for (var decorrido = TimeSpan.Zero; decorrido <= ultimoInicio; decorrido += passo)
         {
             var cursor = inicio + decorrido;
+            if (TimeOnly.FromTimeSpan(cursor.TimeOfDay) < aPartirDe) continue;
             var fim = cursor + duracao;
             if (!_reservas.Any(r =>
                 r.CodigoRecurso.Equals(codigo, StringComparison.OrdinalIgnoreCase) &&

@@ -511,6 +511,36 @@ public static class AgendaSalasTests
         }
     }
 
+    private static void PrimeiraVagaAPartirDeHoraLocal()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-B", "Segunda sala fictícia", 8);
+        agenda.CadastrarRecurso("sala-C", "Terceira sala fictícia", 8);
+        var duracao = TimeSpan.FromHours(1);
+        var fimDaManha = new TimeOnly(13, 15);
+
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, fimDaManha) ==
+            new HorarioDisponivel("sala-A", Hora(13, 30), Hora(14, 30)),
+            "13h15 usa a próxima opção da grade, com desempate por código");
+        var ocupada = agenda.Reservar("sala-A", "Pessoa fictícia",
+            Hora(13, 30), Hora(14), 8);
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(13, 30)) ==
+            new HorarioDisponivel("sala-B", Hora(13, 30), Hora(14, 30)),
+            "limite inclusivo, capacidade do grupo e conflito respeitados");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(7, 45)) ==
+            agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8),
+            "limite anterior à abertura equivale à consulta original");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(19, 0)) ==
+            new HorarioDisponivel("sala-A", Hora(19), Hora(20)),
+            "última opção pode terminar exatamente no fechamento");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(19, 1)) is null,
+            "nenhuma opção se a próxima posição não comportar a duração");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(20, 15)) is null,
+            "limite após fechamento não transfere a busca para outro dia");
+        Verificar(agenda.Reservas().SequenceEqual(new[] { ocupada }),
+            "a consulta com limite não altera as reservas existentes");
+    }
+
     public static void Executar()
     {
         CadastroDeRecursos();
@@ -524,6 +554,7 @@ public static class AgendaSalasTests
         ResumoPorDeslocamento();
         ResumoPreservaSegundosAteSomar();
         PrimeiraVagaPorCapacidade();
+        PrimeiraVagaAPartirDeHoraLocal();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
         PersistenciaNaoConfundeFalhaComAusencia();

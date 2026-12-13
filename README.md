@@ -25,6 +25,13 @@ começarem juntas, o código do recurso desempata. A consulta retorna
 código, início e fim (ou `null`) e não cria uma reserva. As sugestões só
 incluem horários que terminam até 20h no deslocamento informado. Uma janela
 representável no último dia do calendário pode ser consultada normalmente.
+Se o grupo só puder se reunir a partir de uma hora local, passe um último
+argumento `TimeOnly` no deslocamento da consulta. Por exemplo,
+`PrimeiroHorarioLivre(dia, duracao, deslocamentoFuso, participantes, new TimeOnly(13, 15))`
+busca opções a partir de 13h15, na grade existente de 30 minutos: a primeira
+possível é 13h30. O limite é inclusivo; às 13h30, uma vaga às 13h30 vale.
+Limite antes das 08h não muda a abertura. Se não couber até as 20h, retorna
+`null`, sem avançar para outro dia.
 Veja os [critérios de aceitação](docs/specs/primeira-vaga-por-capacidade.md).
 
 ### Resumo de ocupação no deslocamento da consulta
