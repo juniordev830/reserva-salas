@@ -35,6 +35,14 @@ mesmo quando há deslocamentos misturados. Ambos os resumos somam as durações
 antes de descartar a fração de minuto do total. Veja a
 [especificação](docs/specs/resumo-por-deslocamento.md).
 
+Para listar as reservas que ocupam essa mesma janela, use
+`Consultar(dia, deslocamentoFuso, recurso: "sala-A")`. A consulta também
+aceita o filtro `responsavel`. O resultado traz a reserva original inteira
+(com seu horário e deslocamento de origem), mesmo que só uma parte dela
+caia na janela. Reservas que apenas encostam na abertura ou no fechamento
+não aparecem. A consulta antiga `Consultar(dia)` mantém seu agrupamento
+pela data armazenada.
+
 ## Tecnologias implementadas
 
 .NET 8 e C#.

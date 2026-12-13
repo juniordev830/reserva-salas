@@ -178,6 +178,20 @@ public sealed class AgendaSalas
         if (dia is not null)
             resultado = resultado.Where(r =>
                 DateOnly.FromDateTime(r.Inicio.Date) == dia.Value);
+        return FiltrarConsulta(resultado, recurso, responsavel);
+    }
+
+    /// <summary>Lista as reservas que cruzam a janela 08h–20h no deslocamento informado.</summary>
+    public IReadOnlyList<ReservaDetalhada> Consultar(
+        DateOnly dia, TimeSpan deslocamentoFuso, string? recurso = null, string? responsavel = null)
+    {
+        var (inicio, limite) = JanelaNoOffset(dia, deslocamentoFuso);
+        return FiltrarConsulta(Reservas().Where(r => r.Conflita(inicio, limite)), recurso, responsavel);
+    }
+
+    private static IReadOnlyList<ReservaDetalhada> FiltrarConsulta(
+        IEnumerable<ReservaDetalhada> resultado, string? recurso, string? responsavel)
+    {
         if (!string.IsNullOrWhiteSpace(recurso))
             resultado = resultado.Where(r =>
                 r.CodigoRecurso.Equals(recurso, StringComparison.OrdinalIgnoreCase));
