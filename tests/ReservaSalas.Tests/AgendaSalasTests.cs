@@ -222,6 +222,25 @@ public static class AgendaSalasTests
         Verificar(resumo.Capacidade == 8, "capacidade no resumo");
     }
 
+    private static void DisponibilidadeNoUltimoDiaRepresentavel()
+    {
+        var agenda = NovaAgenda();
+        var dia = DateOnly.MaxValue;
+        var fuso = TimeSpan.FromMinutes(-225);
+        var abertura = new DateTimeOffset(dia.ToDateTime(new TimeOnly(8, 0)), fuso);
+        var fechamento = new DateTimeOffset(dia.ToDateTime(new TimeOnly(20, 0)), fuso);
+
+        var livres = agenda.HorariosLivres("sala-a", dia, TimeSpan.FromHours(12), fuso);
+        Verificar(livres.SequenceEqual(new[] { abertura }),
+            "dia no limite do calendário aceita a janela completa");
+
+        agenda.Reservar("sala-A", "Pessoa Exemplo", abertura, fechamento, 8);
+        Verificar(agenda.HorariosLivres("sala-a", dia, TimeSpan.FromMinutes(30), fuso).Count == 0,
+            "dia ocupado no limite do calendário não tem horários livres");
+        Verificar(agenda.PrimeiroHorarioLivre(dia, TimeSpan.FromHours(12), fuso, 8) is null,
+            "consulta sem vaga no limite do calendário termina sem erro");
+    }
+
     private static void ResumoPreservaSegundosAteSomar()
     {
         var agenda = NovaAgenda();
@@ -500,6 +519,7 @@ public static class AgendaSalasTests
         ReagendamentoAtomico();
         ReagendamentoEntreRecursos();
         ConsultasEHorariosLivres();
+        DisponibilidadeNoUltimoDiaRepresentavel();
         ConsultaPorDeslocamento();
         ResumoPorDeslocamento();
         ResumoPreservaSegundosAteSomar();

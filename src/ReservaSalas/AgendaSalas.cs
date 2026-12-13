@@ -256,12 +256,16 @@ public sealed class AgendaSalas
     private IEnumerable<DateTimeOffset> CalcularHorariosLivres(
         string codigo, DateTimeOffset inicio, DateTimeOffset limite, TimeSpan duracao)
     {
-        for (var cursor = inicio; cursor + duracao <= limite;
-             cursor = cursor.AddMinutes(30))
+        // Compare durations before constructing instants outside the consultation window.
+        var ultimoInicio = limite - inicio - duracao;
+        var passo = TimeSpan.FromMinutes(30);
+        for (var decorrido = TimeSpan.Zero; decorrido <= ultimoInicio; decorrido += passo)
         {
+            var cursor = inicio + decorrido;
+            var fim = cursor + duracao;
             if (!_reservas.Any(r =>
                 r.CodigoRecurso.Equals(codigo, StringComparison.OrdinalIgnoreCase) &&
-                r.Conflita(cursor, cursor + duracao)))
+                r.Conflita(cursor, fim)))
                 yield return cursor;
         }
     }
