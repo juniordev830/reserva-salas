@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Text;
+
 namespace ReservaSalas;
 
 public sealed record RecursoInfo(string Codigo, string Descricao, int Capacidade)
@@ -7,11 +10,28 @@ public sealed record RecursoInfo(string Codigo, string Descricao, int Capacidade
         if (string.IsNullOrWhiteSpace(codigo) || codigo.Length > 40 ||
             !codigo.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'))
             throw new ArgumentException("Código de recurso inválido.");
-        if (string.IsNullOrWhiteSpace(descricao) || descricao.Trim().Length > 120)
+        if (string.IsNullOrWhiteSpace(descricao) || descricao.Trim().Length > 120 ||
+            !TextoAgenda.UnicodeCompleto(descricao))
             throw new ArgumentException("Descrição inválida.");
         if (capacidade is < 1 or > 500)
             throw new ArgumentOutOfRangeException(nameof(capacidade));
         return new RecursoInfo(codigo.Trim(), descricao.Trim(), capacidade);
+    }
+}
+
+internal static class TextoAgenda
+{
+    // Enumerate Unicode scalars without silently replacing an isolated surrogate.
+    internal static bool UnicodeCompleto(string texto)
+    {
+        var restante = texto.AsSpan();
+        while (!restante.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(restante, out _, out var lidos) != OperationStatus.Done)
+                return false;
+            restante = restante[lidos..];
+        }
+        return true;
     }
 }
 
@@ -94,7 +114,8 @@ public sealed class AgendaSalas
         var recurso = BuscarRecurso(codigo);
         if (string.IsNullOrWhiteSpace(responsavel) ||
             responsavel.Trim().Length > 100 ||
-            responsavel.Any(char.IsControl))
+            responsavel.Any(char.IsControl) ||
+            !TextoAgenda.UnicodeCompleto(responsavel))
             throw new ArgumentException("Responsável inválido.");
         if (participantes < 1 || participantes > recurso.Capacidade)
             throw new ArgumentOutOfRangeException(nameof(participantes),
