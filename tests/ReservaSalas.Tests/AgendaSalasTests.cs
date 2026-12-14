@@ -560,6 +560,32 @@ public static class AgendaSalasTests
             "a consulta com limite não altera as reservas existentes");
     }
 
+    private static void AlternativasDeHorarioPorSala()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-C", "Terceira sala fictícia", 8);
+        agenda.CadastrarRecurso("sala-B", "Segunda sala fictícia", 8);
+        var reserva = agenda.Reservar("sala-A", "Pessoa fictícia", Hora(13, 30), Hora(15), 8);
+        var duracao = TimeSpan.FromHours(1);
+        var alternativas = agenda.PrimeirosHorariosLivres(Dia, duracao, Fuso, 8, new TimeOnly(13, 15));
+
+        Verificar(alternativas.SequenceEqual(new[]
+        {
+            new HorarioDisponivel("sala-B", Hora(13, 30), Hora(14, 30)),
+            new HorarioDisponivel("sala-C", Hora(13, 30), Hora(14, 30)),
+            new HorarioDisponivel("sala-A", Hora(15), Hora(16)),
+        }), "oferece uma primeira vaga por sala, ordenada por horário e código");
+        Verificar(agenda.PrimeiroHorarioLivre(Dia, duracao, Fuso, 8, new TimeOnly(13, 15)) == alternativas[0],
+            "consulta original e alternativas têm a mesma primeira opção");
+        Verificar(agenda.PrimeirosHorariosLivres(Dia, duracao, Fuso, 8, new TimeOnly(19, 1)).Count == 0,
+            "não oferece vagas que ultrapassam o expediente");
+        Verificar(agenda.PrimeirosHorariosLivres(Dia, duracao, Fuso, 9).Count == 0,
+            "nenhuma sala comporta o grupo maior");
+        var lista = (IList<HorarioDisponivel>)alternativas;
+        DeveFalhar<NotSupportedException>(() => lista.Clear());
+        Verificar(agenda.Reservas().SequenceEqual(new[] { reserva }), "consulta não altera a agenda");
+    }
+
     public static void Executar()
     {
         CadastroDeRecursos();
@@ -574,6 +600,7 @@ public static class AgendaSalasTests
         ResumoPreservaSegundosAteSomar();
         PrimeiraVagaPorCapacidade();
         PrimeiraVagaAPartirDeHoraLocal();
+        AlternativasDeHorarioPorSala();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
         PersistenciaNaoConfundeFalhaComAusencia();

@@ -34,6 +34,12 @@ Limite antes das 08h não muda a abertura. Se não couber até as 20h, retorna
 `null`, sem avançar para outro dia.
 Veja os [critérios de aceitação](docs/specs/primeira-vaga-por-capacidade.md).
 
+Para comparar salas antes de reservar, `PrimeirosHorariosLivres(dia, duracao,
+deslocamentoFuso, participantes, aPartirDe)` retorna a primeira vaga de cada
+sala compatível na mesma grade. A lista é somente leitura e ordenada por
+horário e código. Se nenhuma sala comportar o grupo ou a duração, retorna
+uma lista vazia. O limite de horário local é opcional.
+
 ### Resumo de ocupação no deslocamento da consulta
 
 Use `Resumo(codigo, dia, deslocamentoFuso)` quando o consumidor já conhece o
