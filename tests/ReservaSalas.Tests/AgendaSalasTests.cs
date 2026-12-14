@@ -419,6 +419,25 @@ public static class AgendaSalasTests
             Verificar(recarregada.Reservar("sala-a", "Davi", Hora(11), Hora(12), 2).Id == 3,
                 "sequência restaurada sem colisões de ID");
 
+            // An incomplete Unicode pair must not enter state and be silently changed on save.
+            foreach (var invalido in new[] { "Nome \uD83D", "\uDC00 nome" })
+            {
+                DeveFalhar<ArgumentException>(() =>
+                    agenda.CadastrarRecurso("sala-b", invalido, 8));
+                DeveFalhar<ArgumentException>(() =>
+                    agenda.Reservar("sala-a", invalido, Hora(10), Hora(11), 2));
+            }
+            Verificar(agenda.Recursos().Count == 2 && agenda.Reservas().Count == 2,
+                "Unicode inválido não altera recursos nem reservas");
+            agenda.CadastrarRecurso("sala-b", "Sala fictícia \U0001F4CB", 4);
+            var comUnicode = agenda.Reservar("sala-b", "Pessoa fictícia \U0001F680", Hora(10), Hora(11), 2);
+            Verificar(comUnicode.Id == 3, "responsável inválido não consome identificadores");
+            ArquivoAgenda.Salvar(agenda, destino);
+            var unicodeReaberto = ArquivoAgenda.Carregar(destino);
+            Verificar(unicodeReaberto.BuscarRecurso("sala-b").Descricao == "Sala fictícia \U0001F4CB" &&
+                unicodeReaberto.Reservas().Contains(comUnicode),
+                "caracteres suplementares válidos sobrevivem ao snapshot");
+
             // Invalid JSON must not be mistaken for an empty agenda.
             foreach (var (json, campo) in new[]
             {
