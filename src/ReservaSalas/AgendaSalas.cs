@@ -239,22 +239,35 @@ public sealed class AgendaSalas
     public HorarioDisponivel? PrimeiroHorarioLivre(
         DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes, TimeOnly aPartirDe)
     {
+        return PrimeirosPorRecurso(dia, duracao, deslocamentoFuso, participantes, aPartirDe)
+            .MinBy(horario => horario.Inicio);
+    }
+
+    /// <summary>Consulta uma primeira vaga por recurso, ordenada por horário e código.</summary>
+    public IReadOnlyList<HorarioDisponivel> PrimeirosHorariosLivres(
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes,
+        TimeOnly aPartirDe = default) =>
+        Array.AsReadOnly(PrimeirosPorRecurso(dia, duracao, deslocamentoFuso, participantes, aPartirDe)
+            .OrderBy(horario => horario.Inicio)
+            .ToArray());
+
+    private IEnumerable<HorarioDisponivel> PrimeirosPorRecurso(
+        DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes,
+        TimeOnly aPartirDe)
+    {
         if (participantes is < 1 or > 500)
             throw new ArgumentOutOfRangeException(nameof(participantes));
         var (inicio, limite) = JanelaDeDisponibilidade(dia, duracao, deslocamentoFuso);
-        HorarioDisponivel? melhor = null;
+        // Recursos já estão ordenados por código; a ordem é mantida nos empates.
         foreach (var recurso in Recursos())
         {
             if (recurso.Capacidade < participantes) continue;
             foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao, aPartirDe))
             {
-                // Recursos já estão ordenados por código, que desempata horários iguais.
-                if (melhor is null || hora < melhor.Inicio)
-                    melhor = new HorarioDisponivel(recurso.Codigo, hora, hora + duracao);
+                yield return new HorarioDisponivel(recurso.Codigo, hora, hora + duracao);
                 break;
             }
         }
-        return melhor;
     }
 
     private static (DateTimeOffset Inicio, DateTimeOffset Limite) JanelaDeDisponibilidade(
