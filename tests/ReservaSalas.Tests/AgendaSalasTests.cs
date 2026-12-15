@@ -458,6 +458,17 @@ public static class AgendaSalasTests
             DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
             Verificar(File.ReadAllText(destino) == backupComMetadados,
                 "arquivo com campo raiz desconhecido permanece intacto");
+            foreach (var json in new[]
+            {
+                """{"Versao":1,"Recursos":[{"Codigo":"sala","Descricao":"Sala fictícia","Capacidade":4,"Equipamentos":[]}],"Reservas":[]}""",
+                """{"Versao":1,"Recursos":[{"Codigo":"sala","Descricao":"Sala fictícia","Capacidade":4}],"Reservas":[{"Id":1,"CodigoRecurso":"sala","Responsavel":"Pessoa fictícia","Inicio":"2026-11-07T09:00:00-03:00","Fim":"2026-11-07T10:00:00-03:00","Participantes":2,"Observacao":"Fixture"}]}""",
+            })
+            {
+                File.WriteAllText(destino, json);
+                DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
+                Verificar(File.ReadAllText(destino) == json,
+                    "backup com metadados de recurso ou reserva permanece intacto");
+            }
             File.WriteAllText(destino, "{INVALIDO");
             DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
             File.WriteAllText(destino, "{\"Versao\":2,\"Recursos\":[],\"Reservas\":[]}");
