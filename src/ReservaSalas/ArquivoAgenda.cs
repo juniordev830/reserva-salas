@@ -11,13 +11,13 @@ namespace ReservaSalas;
 public static class ArquivoAgenda
 {
     private const int LimiteBytes = 1_000_000;
-    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record Documento(
         int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas, int? ProximoId = null);
 
     private static readonly JsonSerializerOptions Opcoes = new()
     {
         PropertyNameCaseInsensitive = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         WriteIndented = true,
     };
 
