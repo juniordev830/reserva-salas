@@ -111,3 +111,5 @@ Para transferir uma reserva detalhada com o grupo atualizado, use
 sala, intervalo e participantes antes de aplicar a mudança, mantendo o ID e
 o responsável. Os outros overloads mantêm a quantidade anterior. O arquivo
 local só é atualizado ao chamar `ArquivoAgenda.Salvar`.
+
+Use `ResumosDoDia(dia, deslocamentoFuso)` para consultar, por código, a ocupação e os minutos livres de todos os recursos, inclusive os sem reservas. A consulta é somente leitura e usa a mesma janela de 08h a 20h do resumo individual com fuso explícito.

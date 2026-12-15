@@ -326,9 +326,26 @@ public sealed class AgendaSalas
     {
         var recurso = BuscarRecurso(codigo);
         var (inicio, limite) = JanelaNoOffset(dia, deslocamentoFuso);
+        return ResumirJanela(recurso, dia, inicio, limite, _reservas);
+    }
+
+    /// <summary>Resume todos os recursos, mesmo sem reservas, por código.</summary>
+    public IReadOnlyList<ResumoAgenda> ResumosDoDia(DateOnly dia, TimeSpan deslocamentoFuso)
+    {
+        var (inicio, limite) = JanelaNoOffset(dia, deslocamentoFuso);
+        var porRecurso = _reservas.ToLookup(r => r.CodigoRecurso, StringComparer.OrdinalIgnoreCase);
+        return Array.AsReadOnly(Recursos()
+            .Select(r => ResumirJanela(r, dia, inicio, limite, porRecurso[r.Codigo]))
+            .ToArray());
+    }
+
+    private static ResumoAgenda ResumirJanela(
+        RecursoInfo recurso, DateOnly dia, DateTimeOffset inicio, DateTimeOffset limite,
+        IEnumerable<ReservaDetalhada> reservas)
+    {
         int quantidade = 0;
         long ticksOcupados = 0;
-        foreach (var reserva in _reservas)
+        foreach (var reserva in reservas)
         {
             if (!reserva.CodigoRecurso.Equals(recurso.Codigo, StringComparison.OrdinalIgnoreCase) ||
                 !reserva.Conflita(inicio, limite))

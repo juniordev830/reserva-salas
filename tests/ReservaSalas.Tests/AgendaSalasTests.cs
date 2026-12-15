@@ -604,6 +604,22 @@ public static class AgendaSalasTests
         Verificar(agenda.Reservas().SequenceEqual(new[] { reserva }), "consulta não altera a agenda");
     }
 
+    private static void ResumoDeTodosOsRecursos()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-C", "Sala fictícia", 4);
+        var reserva = agenda.Reservar("sala-A", "Responsável fictício", Hora(13, 30), Hora(15), 2);
+        var retrato = agenda.ResumosDoDia(Dia, Fuso);
+        Verificar(retrato.SequenceEqual(agenda.Recursos().Select(r => agenda.Resumo(r.Codigo, Dia, Fuso))),
+            "resumos individuais e em lote coincidem, incluindo recursos sem reservas");
+        DeveFalhar<NotSupportedException>(() => ((IList<ResumoAgenda>)retrato).Clear());
+        agenda.Cancelar(reserva.Id);
+        Verificar(!retrato.SequenceEqual(agenda.ResumosDoDia(Dia, Fuso)),
+            "cancelamento atualiza a próxima consulta sem alterar o retrato anterior");
+        Verificar(new AgendaSalas().ResumosDoDia(Dia, Fuso).Count == 0,
+            "agenda sem recursos tem resumo vazio");
+    }
+
     public static void Executar()
     {
         CadastroDeRecursos();
@@ -615,6 +631,7 @@ public static class AgendaSalasTests
         DisponibilidadeNoUltimoDiaRepresentavel();
         ConsultaPorDeslocamento();
         ResumoPorDeslocamento();
+        ResumoDeTodosOsRecursos();
         ResumoPreservaSegundosAteSomar();
         PrimeiraVagaPorCapacidade();
         PrimeiraVagaAPartirDeHoraLocal();
