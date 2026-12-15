@@ -451,6 +451,13 @@ public static class AgendaSalasTests
                     "item nulo identifica a coleção e a posição");
                 Verificar(File.ReadAllText(destino) == json, "backup inválido não é alterado");
             }
+            const string backupComMetadados = """
+                {"Versao":1,"Recursos":[],"Reservas":[],"Metadados":{"Origem":"fixture"}}
+                """;
+            File.WriteAllText(destino, backupComMetadados);
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
+            Verificar(File.ReadAllText(destino) == backupComMetadados,
+                "arquivo com campo raiz desconhecido permanece intacto");
             File.WriteAllText(destino, "{INVALIDO");
             DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
             File.WriteAllText(destino, "{\"Versao\":2,\"Recursos\":[],\"Reservas\":[]}");

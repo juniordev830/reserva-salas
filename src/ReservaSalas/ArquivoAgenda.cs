@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ReservaSalas;
 
@@ -10,6 +11,7 @@ namespace ReservaSalas;
 public static class ArquivoAgenda
 {
     private const int LimiteBytes = 1_000_000;
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record Documento(
         int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas, int? ProximoId = null);
 
@@ -37,7 +39,7 @@ public static class ArquivoAgenda
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException("O arquivo contém JSON inválido.", error);
+            throw new InvalidDataException("O arquivo contém JSON inválido ou incompatível com o formato da agenda.", error);
         }
         if (documento is null || documento.Versao != 1 ||
             documento.Recursos is null || documento.Reservas is null)
