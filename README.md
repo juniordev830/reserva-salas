@@ -1,6 +1,6 @@
 # Reserva Salas
 
-**Navegação** · [Estado atual](#estado-atual) · [Funcionalidades da agenda detalhada](#funcionalidades-da-agenda-detalhada) · [Tecnologias implementadas](#tecnologias-implementadas) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+**Navegação** · [Estado atual](#estado-atual) · [Funcionalidades da agenda detalhada](#funcionalidades-da-agenda-detalhada) · [Tecnologias implementadas](#tecnologias-implementadas) · [Primeiro uso](#primeiro-uso) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
 
 Reserva de salas e equipamentos com controle de conflitos, agenda diária, consulta de disponibilidade e persistência local em JSON.
 
@@ -75,6 +75,40 @@ pela data armazenada.
 - [ ] Documentar instalação, configuração e execução com comandos reproduzíveis.
 - [ ] Adicionar exemplos de uso e dados fictícios.
 - [ ] Verificar os casos principais e limites e registrar os resultados.
+
+## Primeiro uso
+
+Instale o **SDK .NET 8** (não apenas o runtime) e execute na raiz do clone.
+O projeto é uma biblioteca: para experimentar o fluxo real, crie um
+console temporário que referencia o código do repositório. Estes comandos
+usam Bash e não alteram os arquivos versionados:
+
+```bash
+dotnet --list-sdks
+demo="$(mktemp -d)"
+dotnet new console --name ExemploReserva --framework net8.0 --output "$demo"
+dotnet add "$demo/ExemploReserva.csproj" reference "$PWD/src/ReservaSalas/ReservaSalas.csproj"
+```
+
+Substitua o conteúdo de `Program.cs` nesse diretório temporário por:
+
+```csharp
+using ReservaSalas;
+
+var agenda = new AgendaSalas();
+agenda.CadastrarRecurso("sala-a", "Sala de estudo", 12);
+var inicio = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.FromHours(-3));
+var reserva = agenda.Reservar("sala-a", "Responsável fictício", inicio, inicio.AddHours(1), 4);
+Console.WriteLine($"Reserva {reserva.Id} em {reserva.CodigoRecurso}");
+```
+
+```bash
+dotnet run --project "$demo/ExemploReserva.csproj"
+```
+
+A saída esperada é `Reserva 1 em sala-a`. O exemplo mantém os dados em
+memória; salvar e recuperar um snapshot JSON é opcional, via
+`ArquivoAgenda.Salvar(agenda, caminho)` e `ArquivoAgenda.Carregar(caminho)`.
 
 ## Desenvolvimento
 
