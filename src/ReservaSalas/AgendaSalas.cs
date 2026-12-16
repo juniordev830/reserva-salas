@@ -285,11 +285,15 @@ public sealed class AgendaSalas
             deslocamentoFuso > TimeSpan.FromHours(14) ||
             deslocamentoFuso.Ticks % TimeSpan.TicksPerMinute != 0)
             throw new ArgumentOutOfRangeException(nameof(deslocamentoFuso));
-        var inicio = new DateTimeOffset(dia.ToDateTime(new TimeOnly(8, 0)),
-            deslocamentoFuso);
-        var limite = new DateTimeOffset(dia.ToDateTime(new TimeOnly(20, 0)),
-            deslocamentoFuso);
-        return (inicio, limite);
+        var inicioLocal = dia.ToDateTime(new TimeOnly(8, 0));
+        var limiteLocal = dia.ToDateTime(new TimeOnly(20, 0));
+        if (inicioLocal.Ticks - deslocamentoFuso.Ticks < DateTime.MinValue.Ticks ||
+            limiteLocal.Ticks - deslocamentoFuso.Ticks > DateTime.MaxValue.Ticks)
+            throw new ArgumentOutOfRangeException(nameof(dia),
+                "A janela de 08h a 20h deve caber no calendário UTC com o deslocamento informado.");
+
+        return (new DateTimeOffset(inicioLocal, deslocamentoFuso),
+            new DateTimeOffset(limiteLocal, deslocamentoFuso));
     }
 
     private IEnumerable<DateTimeOffset> CalcularHorariosLivres(

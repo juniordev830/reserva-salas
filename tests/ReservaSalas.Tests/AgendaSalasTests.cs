@@ -620,8 +620,28 @@ public static class AgendaSalasTests
             "agenda sem recursos tem resumo vazio");
     }
 
+    private static void JanelaForaDoCalendarioUtc()
+    {
+        var agenda = NovaAgenda();
+        var deslocamentoInicial = TimeSpan.FromHours(9);
+        var deslocamentoFinal = TimeSpan.FromHours(-5);
+        var falhaInicio = DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.ResumosDoDia(DateOnly.MinValue, deslocamentoInicial));
+        var falhaFim = DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.HorariosLivres("sala-A", DateOnly.MaxValue, TimeSpan.FromMinutes(30),
+                deslocamentoFinal));
+        Verificar(falhaInicio.ParamName == "dia" && falhaFim.ParamName == "dia",
+            "datas incompatíveis com o deslocamento identificam o parâmetro dia");
+        Verificar(agenda.ResumosDoDia(DateOnly.MinValue, TimeSpan.FromHours(8)).Count == 2,
+            "abertura exatamente no primeiro instante UTC é válida");
+        Verificar(agenda.ResumosDoDia(DateOnly.MaxValue, TimeSpan.FromHours(-3)).Count == 2,
+            "último dia com fechamento às 23h UTC é válido");
+        Verificar(agenda.Reservas().Count == 0, "consulta não modifica a agenda");
+    }
+
     public static void Executar()
     {
+        JanelaForaDoCalendarioUtc();
         CadastroDeRecursos();
         ReagendamentoComGrupoAtualizado();
         CriacaoEConflitos();
