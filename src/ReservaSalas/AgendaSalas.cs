@@ -85,6 +85,18 @@ public sealed class AgendaSalas
         _recursos.GetValueOrDefault(codigo) ??
         throw new KeyNotFoundException("Recurso não cadastrado: " + codigo);
 
+    public RecursoInfo AtualizarRecurso(string codigo, string descricao, int capacidade)
+    {
+        var atual = BuscarRecurso(codigo);
+        var atualizado = RecursoInfo.Criar(atual.Codigo, descricao, capacidade);
+        if (_reservas.Any(r =>
+            r.CodigoRecurso.Equals(atual.Codigo, StringComparison.OrdinalIgnoreCase) &&
+            r.Participantes > atualizado.Capacidade))
+            throw new InvalidOperationException("A nova capacidade é menor que o grupo de uma reserva existente.");
+        _recursos[atual.Codigo] = atualizado;
+        return atualizado;
+    }
+
     public bool RemoverRecurso(string codigo)
     {
         if (!_recursos.ContainsKey(codigo)) return false;
