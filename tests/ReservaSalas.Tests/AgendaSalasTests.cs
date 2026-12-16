@@ -82,6 +82,22 @@ public static class AgendaSalasTests
         finally { Directory.Delete(pasta, true); }
     }
 
+    private static void AtualizacaoDeRecursoPreservaAsReservas()
+    {
+        var agenda = NovaAgenda();
+        var anterior = agenda.BuscarRecurso("sala-A");
+        var reserva = agenda.Reservar("sala-A", "Responsável fictício", Hora(9), Hora(10), 6);
+        DeveFalhar<InvalidOperationException>(() => agenda.AtualizarRecurso("SALA-A", "Descrição nova", 5));
+        DeveFalhar<KeyNotFoundException>(() => agenda.AtualizarRecurso("inexistente", "Descrição nova", 5));
+        Verificar(agenda.BuscarRecurso("sala-A") == anterior, "a rejeição preserva todos os dados da sala");
+        var atual = agenda.AtualizarRecurso("SALA-A", "Descrição nova", 6);
+        Verificar(atual.Codigo == anterior.Codigo && atual.Descricao == "Descrição nova" &&
+            atual.Capacidade == 6 && agenda.BuscarRecurso("sala-A") == atual,
+            "a atualização preserva o código e aceita capacidade igual ao grupo existente");
+        Verificar(agenda.Reservas().Single() == reserva, "a atualização não altera a reserva");
+        DeveFalhar<ArgumentOutOfRangeException>(() => agenda.Reservar("sala-A", "Outro grupo", Hora(10), Hora(11), 7));
+    }
+
     private static void CadastroDeRecursos()
     {
         var agenda = NovaAgenda();
@@ -643,6 +659,7 @@ public static class AgendaSalasTests
     {
         JanelaForaDoCalendarioUtc();
         CadastroDeRecursos();
+        AtualizacaoDeRecursoPreservaAsReservas();
         ReagendamentoComGrupoAtualizado();
         CriacaoEConflitos();
         ReagendamentoAtomico();

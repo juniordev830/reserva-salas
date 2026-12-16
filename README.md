@@ -10,7 +10,7 @@ Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em mem
 
 ## Funcionalidades da agenda detalhada
 
-- Recursos com código, descrição e capacidade (1 a 500 pessoas).
+- Recursos com código, descrição e capacidade (1 a 500 pessoas). Use `AtualizarRecurso(codigo, descricao, capacidade)` para corrigir a descrição ou ajustar a lotação sem recadastrar a sala. O código e as reservas não mudam; reduzir a lotação abaixo do tamanho de um grupo já reservado é rejeitado sem alterar a sala.
 - Reservas com `DateTimeOffset`, entre 08h e 20h, com duração de 15 minutos a 12 horas.
 - Prevenção de conflitos, reagendamento atômico, cancelamento e filtros.
 - A agenda detalhada move uma reserva para outro recurso via `Reagendar(id, novoRecurso, inicio, fim)`. O ID, o responsável e os participantes são preservados. Se o destino estiver ocupado ou não tiver capacidade suficiente, a reserva original permanece intacta.
