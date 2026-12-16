@@ -58,6 +58,11 @@ caia na janela. Reservas que apenas encostam na abertura ou no fechamento
 não aparecem. A consulta antiga `Consultar(dia)` mantém seu agrupamento
 pela data armazenada.
 
+Em consultas por deslocamento, a janela local inteira de 08h a 20h precisa
+caber no calendário UTC. Por exemplo, no último dia suportado, UTC−03:00
+é válido, mas UTC−05:00 não, pois o fechamento cai no dia seguinte em UTC.
+Nesse caso, a agenda rejeita o parâmetro `dia` sem alterar reservas.
+
 ## Tecnologias implementadas
 
 .NET 8 e C#.
