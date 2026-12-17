@@ -8,6 +8,43 @@ Reserva de salas e equipamentos com controle de conflitos, agenda diária, consu
 
 Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em memória com prevenção de conflitos e cancelamento. O módulo `AgendaSalas` adiciona cadastro de recursos, agenda com horários, reagendamento, consulta de disponibilidade e snapshots JSON locais. Ainda não há API ou interface integrada.
 
+### Mapa de arquitetura
+
+```mermaid
+flowchart TD
+    subgraph entrada["Uso da biblioteca .NET 8"]
+        cliente("Aplicação C# consumidora<br/>chamadas aos serviços")
+    end
+    subgraph regras["Núcleos independentes"]
+        legado("Reservas simples e conflitos<br/>Domain.cs · ReservaService")
+        agenda("Recursos, vagas e reagendamento<br/>AgendaSalas.cs · AgendaSalas")
+    end
+    subgraph disco["Persistência local opcional"]
+        arquivo("Leitura e gravação validadas<br/>ArquivoAgenda.cs")
+        json("Snapshot versionado<br/>arquivo JSON local")
+    end
+    cliente -->|cria e cancela reservas simples| legado
+    cliente -->|cadastro e consulta detalhada| agenda
+    cliente -.->|salva ou abre agenda sob pedido| arquivo
+    arquivo <-->|exporta e restaura estado| agenda
+    arquivo <-->|lê e grava snapshot| json
+
+    classDef ui fill:#DCECFB,stroke:#587B9A,color:#172C42
+    classDef domain fill:#DDF2E6,stroke:#498467,color:#193B2C
+    classDef disk fill:#FBE8D7,stroke:#A07146,color:#462D1A
+    class cliente ui
+    class legado,agenda domain
+    class arquivo,json disk
+    style entrada fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
+    style regras fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
+    style disco fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
+```
+
+No código: [núcleo legado](src/ReservaSalas/Domain.cs),
+[agenda detalhada](src/ReservaSalas/AgendaSalas.cs) e
+[snapshots locais](src/ReservaSalas/ArquivoAgenda.cs).
+A persistência em JSON é usada pela agenda detalhada, não pelo núcleo legado.
+
 ## Funcionalidades da agenda detalhada
 
 - Recursos com código, descrição e capacidade (1 a 500 pessoas). Use `AtualizarRecurso(codigo, descricao, capacidade)` para corrigir a descrição ou ajustar a lotação sem recadastrar a sala. O código e as reservas não mudam; reduzir a lotação abaixo do tamanho de um grupo já reservado é rejeitado sem alterar a sala.
