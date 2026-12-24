@@ -1,0 +1,36 @@
+# Candidato interno 0.1.1
+
+Biblioteca local .NET 8, sem dependências de produção além do runtime. Ainda não
+há licença autoral declarada: o pacote de fontes não autoriza redistribuição.
+
+Na raiz do clone, com Python 3 e SDK .NET 8:
+
+```sh
+python3 scripts/candidate.py reserva-salas-0.1.1.zip
+python3 scripts/test_candidate.py
+```
+
+O ZIP usa lista explícita, manifesto SHA-256, metadados fixos e destino novo.
+Não contém dados, SDK, binários ou credenciais. O teste compara dois ZIPs,
+verifica os hashes, extrai, restaura sem fontes NuGet e executa o consumidor
+real com dados fictícios. No pacote extraído, execute
+`dotnet run --project examples/Consumer/Consumer.csproj -c Release`.
+
+O consumidor também mede cinco amostras após um aquecimento para salvar,
+carregar e copiar 100, 1.000 e 3.000 reservas, sem incluir criação das reservas
+ou validações posteriores no tempo medido. Não representa capacidade de produção.
+
+## Recuperação e reversão
+
+Antes de alterar ou migrar dados, use `ArquivoAgenda.CriarBackup(origem, destino)`
+com destino novo. A cópia mantém os bytes, inclusive v1, após validar o snapshot.
+Para recuperar, leia a cópia com `Carregar`; mantenha a cópia original e use
+outro caminho para salvamentos. Mantenha também o código da versão anterior;
+leitores v1 não entendem v2, portanto preserve snapshot v1 antes de migrar.
+
+Os snapshots e backups novos são criados com permissões POSIX 0600 (ou mais
+restritivas pela umask). No Windows, controle a ACL da pasta. Não há criptografia,
+proteção contra edição hostil de caminhos ou controle entre processos.
+Use pastas locais privadas, não sincronizadas, e serialize os acessos externamente.
+A gravação sincroniza o arquivo antes de mover; não garante a persistência do
+diretório após perda de energia ou disco danificado. Mantenha cópias independentes.

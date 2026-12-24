@@ -22,19 +22,21 @@ flowchart TD
     subgraph disco["Persistência local opcional"]
         arquivo("Leitura e gravação validadas<br/>ArquivoAgenda.cs")
         json("Snapshot v1/v2 local<br/>ativos e recibos de cancelamento")
+        copia("Backup validado<br/>destino exclusivo")
     end
     cliente -->|cria e cancela reservas simples| legado
     cliente -->|cadastro e consulta detalhada| agenda
     cliente -.->|salva ou abre agenda sob pedido| arquivo
     arquivo <-->|exporta e restaura estado| agenda
     arquivo <-->|lê e grava snapshot| json
+    arquivo -->|valida e copia bytes| copia
 
     classDef ui fill:#DCECFB,stroke:#587B9A,color:#172C42
     classDef domain fill:#DDF2E6,stroke:#498467,color:#193B2C
     classDef disk fill:#FBE8D7,stroke:#A07146,color:#462D1A
     class cliente ui
     class legado,agenda domain
-    class arquivo,json disk
+    class arquivo,json,copia disk
     style entrada fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style regras fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style disco fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
@@ -197,3 +199,13 @@ o responsável. Os outros overloads mantêm a quantidade anterior. O arquivo
 local só é atualizado ao chamar `ArquivoAgenda.Salvar`.
 
 Use `ResumosDoDia(dia, deslocamentoFuso)` para consultar, por código, a ocupação e os minutos livres de todos os recursos, inclusive os sem reservas. A consulta é somente leitura e usa a mesma janela de 08h a 20h do resumo individual com fuso explícito.
+
+## Candidato interno e recuperação
+
+Use `ArquivoAgenda.CriarBackup(origem, destino)` para copiar os bytes de um
+snapshot v1/v2 válido sem migrar nem sobrescrever um destino existente.
+Em POSIX, snapshots novos e backups são privados (modo 0600 sujeito à umask);
+controle a ACL no Windows e as permissões de arquivos antigos.
+Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para construir fontes
+reproduzíveis, executar um consumidor real e medir desempenho local. A licença
+autoral permanece indefinida; o pacote é somente para validação interna.
