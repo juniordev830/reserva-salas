@@ -655,6 +655,108 @@ public static class AgendaSalasTests
         Verificar(agenda.Reservas().Count == 0, "consulta não modifica a agenda");
     }
 
+
+    private static void HistoricoCancelamentosPersistido()
+    {
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-cancelamentos-");
+        var destino = Path.Combine(pasta.FullName, "agenda.json");
+        try
+        {
+            var agenda = NovaAgenda();
+            const string privado = "RESPONSAVEL_CANCELADO_FICTICIO";
+            var cancelada = agenda.Reservar("sala-a", privado, Hora(9), Hora(10), 2);
+            agenda.Cancelar(cancelada.Id);
+            var nova = agenda.Reservar("sala-a", "Pessoa fictícia", Hora(9), Hora(10), 2);
+            Verificar(nova.Id != cancelada.Id && agenda.Reservas().Count == 1,
+                "cancelamento libera período e mantém apenas reserva ativa");
+            ArquivoAgenda.Salvar(agenda, destino);
+            var texto = File.ReadAllText(destino);
+            using var json = System.Text.Json.JsonDocument.Parse(texto);
+            Verificar(json.RootElement.TryGetProperty("Cancelamentos", out var historico) &&
+                historico.GetArrayLength() == 1 &&
+                historico[0].GetProperty("Id").GetInt32() == cancelada.Id,
+                "snapshot preserva histórico do cancelamento conforme regra de domínio");
+            Verificar(!texto.Contains(privado, StringComparison.Ordinal),
+                "histórico não retém o nome do responsável cancelado");
+            Verificar(json.RootElement.GetProperty("Versao").GetInt32() == 2 &&
+                !historico[0].TryGetProperty("Responsavel", out _) &&
+                !historico[0].TryGetProperty("Participantes", out _),
+                "schema v2 explícito e recibo sem responsável nem tamanho do grupo");
+
+            var reaberta = ArquivoAgenda.Carregar(destino);
+            var recibo = new CancelamentoReserva(cancelada.Id, cancelada.CodigoRecurso, Hora(9), Hora(10));
+            Verificar(reaberta.Cancelamentos().SequenceEqual(new[] { recibo }) &&
+                reaberta.Reservas().SequenceEqual(new[] { nova }),
+                "recibo completo e reserva ativa são restaurados separadamente");
+            var consulta = reaberta.Cancelamentos();
+            DeveFalhar<KeyNotFoundException>(() => reaberta.Cancelar(cancelada.Id));
+            Verificar(reaberta.Cancelamentos().Count == 1,
+                "cancelamento repetido não duplica histórico");
+            reaberta.Cancelar(nova.Id);
+            Verificar(consulta.Count == 1 && reaberta.Cancelamentos().Count == 2,
+                "consulta concluída não muda com cancelamento posterior");
+            Verificar(reaberta.RemoverRecurso("sala-a"), "histórico não impede remover sala sem reservas ativas");
+            ArquivoAgenda.Salvar(reaberta, destino);
+            var semSala = ArquivoAgenda.Carregar(destino);
+            Verificar(semSala.Reservas().Count == 0 && semSala.Cancelamentos().Count == 2 &&
+                semSala.Cancelamentos()[0] == recibo, "recibo sobrevive à remoção do recurso");
+            semSala.CadastrarRecurso("sala-a", "Sala fictícia reaberta", 3);
+            Verificar(semSala.Reservar("sala-a", "Pessoa fictícia", Hora(9), Hora(10), 2).Id == 3,
+                "recibos não bloqueiam a reserva e sequência continua sem colisão");
+
+            // Versão 1 não contém recibos; o programa não inventa cancelamentos anteriores.
+            const string legado = """{"Versao":1,"Recursos":[],"Reservas":[],"ProximoId":7}""";
+            File.WriteAllText(destino, legado);
+            var antigo = ArquivoAgenda.Carregar(destino);
+            Verificar(antigo.Cancelamentos().Count == 0,
+                "v1 permanece legível com histórico inicialmente vazio");
+            antigo.CadastrarRecurso("sala-b", "Sala fictícia", 4);
+            Verificar(antigo.Reservar("sala-b", "Pessoa fictícia", Hora(9), Hora(10), 2).Id == 7,
+                "v1 mantém próximo ID mesmo sem histórico");
+
+            const string item =
+                """{"Id":1,"CodigoRecurso":"sala-a","Inicio":"2026-11-07T09:00:00-03:00","Fim":"2026-11-07T10:00:00-03:00"}""";
+            foreach (var invalido in new[]
+            {
+                """{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2}""",
+                """{"Versao":2,"Recursos":[],"Reservas":[],"Cancelamentos":[]}""",
+                """{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[null]}""",
+                $$"""{"Versao":1,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item}},{{item}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":1,"Cancelamentos":[{{item}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item.Replace("\"Id\":1", "\"Id\":0")}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item.Replace("10:00:00", "09:00:00")}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item.Replace("sala-a", "código inválido")}}]}""",
+                $$"""{"Versao":2,"Recursos":[],"Reservas":[],"ProximoId":2,"Cancelamentos":[{{item.Replace("}", ""","Responsavel":"fixture"}""")}}]}""",
+                texto.Replace("\"Cancelamentos\": [", "\"Cancelamentos\": [], \"Cancelamentos\": ["),
+                texto.Replace("\"Id\": 1", "\"Id\": 2"),
+                texto.Replace("\"Id\": 1", "\"Id\": 9, \"I\\u0064\": 1"),
+            })
+            {
+                File.WriteAllText(destino, invalido);
+                DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(destino));
+                Verificar(File.ReadAllText(destino) == invalido,
+                    "snapshot com histórico inválido não é alterado");
+            }
+            ArquivoAgenda.Salvar(semSala, destino);
+            var antes = File.ReadAllBytes(destino);
+            var grande = NovaAgenda();
+            for (int i = 0; i < 10000; i++)
+            {
+                var reserva = grande.Reservar("sala-a", "Pessoa fictícia", Hora(9), Hora(10), 1);
+                grande.Cancelar(reserva.Id);
+            }
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Salvar(grande, destino));
+            Verificar(File.ReadAllBytes(destino).SequenceEqual(antes) &&
+                Directory.GetFiles(pasta.FullName, ".agenda-*.tmp").Length == 0,
+                "histórico acima de 1 MB preserva snapshot anterior e não deixa temporários");
+        }
+        finally
+        {
+            pasta.Delete(recursive: true);
+        }
+    }
+
     public static void Executar()
     {
         JanelaForaDoCalendarioUtc();
@@ -675,6 +777,7 @@ public static class AgendaSalasTests
         AlternativasDeHorarioPorSala();
         PersistenciaLocal();
         PersistenciaPreservaIdsCancelados();
+        HistoricoCancelamentosPersistido();
         PersistenciaNaoConfundeFalhaComAusencia();
         Console.WriteLine($"AgendaSalas: {_checks} verificações aprovadas.");
     }

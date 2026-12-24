@@ -44,6 +44,10 @@ public sealed record ReservaDetalhada(
         inicio < Fim && fim > Inicio;
 }
 
+/// <summary>Recibo mínimo de cancelamento, sem dados do responsável ou do grupo.</summary>
+public sealed record CancelamentoReserva(
+    int Id, string CodigoRecurso, DateTimeOffset Inicio, DateTimeOffset Fim);
+
 public sealed record ResumoAgenda(
     string Recurso, DateOnly Dia, int Quantidade, int MinutosOcupados,
     int Capacidade, int MinutosDisponiveis);
@@ -61,6 +65,7 @@ public sealed class AgendaSalas
     private readonly Dictionary<string, RecursoInfo> _recursos =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ReservaDetalhada> _reservas = [];
+    private readonly List<CancelamentoReserva> _cancelamentos = [];
     private int _proximoId = 1;
 
     internal int ProximoId => _proximoId;
@@ -73,6 +78,10 @@ public sealed class AgendaSalas
         .ThenBy(r => r.CodigoRecurso, StringComparer.OrdinalIgnoreCase)
         .ThenBy(r => r.Id)
         .ToArray();
+
+    /// <summary>Histórico independente dos recursos existentes e das reservas ativas.</summary>
+    public IReadOnlyList<CancelamentoReserva> Cancelamentos() =>
+        _cancelamentos.OrderBy(c => c.Id).ToArray();
 
     public void CadastrarRecurso(string codigo, string descricao, int capacidade)
     {
@@ -200,8 +209,13 @@ public sealed class AgendaSalas
 
     public void Cancelar(int id)
     {
-        if (_reservas.RemoveAll(r => r.Id == id) != 1)
+        var index = _reservas.FindIndex(r => r.Id == id);
+        if (index < 0)
             throw new KeyNotFoundException("Reserva não encontrada: " + id);
+        var reserva = _reservas[index];
+        _cancelamentos.Add(new CancelamentoReserva(
+            reserva.Id, reserva.CodigoRecurso, reserva.Inicio, reserva.Fim));
+        _reservas.RemoveAt(index);
     }
 
     public IReadOnlyList<ReservaDetalhada> Consultar(
@@ -384,7 +398,7 @@ public sealed class AgendaSalas
 
     internal static AgendaSalas Restaurar(
         IEnumerable<RecursoInfo> recursos, IEnumerable<ReservaDetalhada> reservas,
-        int? proximoId)
+        int? proximoId, IEnumerable<CancelamentoReserva>? cancelamentos = null)
     {
         var agenda = new AgendaSalas();
         foreach (var recurso in recursos)
@@ -401,6 +415,17 @@ public sealed class AgendaSalas
             };
             agenda._reservas.Add(normalizado);
             agenda._proximoId = checked(r.Id + 1);
+        }
+        var ids = agenda._reservas.Select(r => r.Id).ToHashSet();
+        foreach (var cancelamento in cancelamentos ?? [])
+        {
+            if (cancelamento.Id < 1 || !ids.Add(cancelamento.Id))
+                throw new InvalidDataException("Identificadores de cancelamentos inválidos.");
+            // A sala pode ter sido removida ou sua capacidade alterada após o cancelamento.
+            RecursoInfo.Criar(cancelamento.CodigoRecurso, "Histórico", 1);
+            ValidarPeriodo(cancelamento.Inicio, cancelamento.Fim);
+            agenda._cancelamentos.Add(cancelamento);
+            agenda._proximoId = Math.Max(agenda._proximoId, checked(cancelamento.Id + 1));
         }
         if (proximoId is int proximo)
         {

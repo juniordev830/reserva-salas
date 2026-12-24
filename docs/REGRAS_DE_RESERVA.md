@@ -9,7 +9,7 @@ Este documento descreve comportamentos esperados para a evolução do MVP. Não 
 3. Reservas ativas do mesmo recurso não podem ter períodos sobrepostos.
 4. Intervalos adjacentes são permitidos: uma reserva que termina às 10:00 não bloqueia outra que começa às 10:00.
 5. Reservas de recursos diferentes podem ocorrer no mesmo horário.
-6. Uma reserva cancelada deixa de bloquear o recurso; o histórico do cancelamento deve ser preservado quando houver persistência.
+6. Uma reserva cancelada deixa de bloquear o recurso; com o snapshot da agenda detalhada v2, o histórico mínimo (ID, recurso, início e fim reservados) é preservado sem os dados do responsável ou do grupo. A versão 1 não possui recibos; a leitura mantém essa compatibilidade e não reconstrói cancelamentos perdidos. O núcleo em memória legado não persiste histórico.
 7. Operações inválidas devem retornar um erro claro, sem alterar reservas existentes.
 8. Reagendar mantém o identificador da reserva. A sala e o horário mudam quando o novo período está disponível.
 
