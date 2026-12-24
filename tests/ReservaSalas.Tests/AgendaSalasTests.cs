@@ -427,6 +427,9 @@ public static class AgendaSalasTests
             agenda.Reservar("projetor", "Carol", Hora(10), Hora(11), 1);
             ArquivoAgenda.Salvar(agenda, destino);
             Verificar(File.Exists(destino), "arquivo persistido");
+            if (!OperatingSystem.IsWindows())
+                Verificar((File.GetUnixFileMode(destino) & (UnixFileMode.GroupRead | UnixFileMode.OtherRead |
+                    UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == 0, "snapshot novo privado em POSIX");
             var recarregada = ArquivoAgenda.Carregar(destino);
             Verificar(recarregada.Recursos().Count == 2, "recursos persistidos");
             Verificar(recarregada.Reservas().Count == 2, "reservas persistidas");
@@ -757,6 +760,43 @@ public static class AgendaSalasTests
         }
     }
 
+    private static void BackupValidadoEExclusivo()
+    {
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-backup-");
+        try
+        {
+            var origem = Path.Combine(pasta.FullName, "origem.json");
+            var backup = Path.Combine(pasta.FullName, "backup.json");
+            var agenda = NovaAgenda();
+            agenda.Cancelar(agenda.Reservar("sala-a", "Pessoa fictícia", Hora(9), Hora(10), 2).Id);
+            ArquivoAgenda.Salvar(agenda, origem);
+            var antes = File.ReadAllBytes(origem);
+            ArquivoAgenda.CriarBackup(origem, backup);
+            Verificar(File.ReadAllBytes(backup).SequenceEqual(antes), "backup conserva bytes exatos");
+            Verificar(File.ReadAllBytes(origem).SequenceEqual(antes), "backup não modifica fonte");
+            Verificar(ArquivoAgenda.Carregar(backup).Cancelamentos().Count == 1, "recuperação de histórico");
+            if (!OperatingSystem.IsWindows())
+                Verificar((File.GetUnixFileMode(backup) & (UnixFileMode.GroupRead | UnixFileMode.OtherRead)) == 0,
+                    "backup não é legível por grupo/outros");
+            DeveFalhar<IOException>(() => ArquivoAgenda.CriarBackup(origem, backup));
+            DeveFalhar<IOException>(() => ArquivoAgenda.CriarBackup(origem, origem));
+            Verificar(File.ReadAllBytes(backup).SequenceEqual(antes), "backup não sobrescreve destino");
+            Verificar(File.ReadAllBytes(origem).SequenceEqual(antes), "origem não sobrescrita");
+            var legado = Path.Combine(pasta.FullName, "legado.json");
+            var copia = Path.Combine(pasta.FullName, "copia-v1.json");
+            File.WriteAllText(legado, """{"Versao":1,"Recursos":[],"Reservas":[]}""");
+            ArquivoAgenda.CriarBackup(legado, copia);
+            Verificar(File.ReadAllBytes(legado).SequenceEqual(File.ReadAllBytes(copia)), "backup v1 sem migração");
+            File.WriteAllText(origem, "{INVALIDO");
+            var ausente = Path.Combine(pasta.FullName, "ausente.json");
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.CriarBackup(origem, ausente));
+            DeveFalhar<FileNotFoundException>(() => ArquivoAgenda.CriarBackup(ausente, origem));
+            Verificar(!File.Exists(ausente) && File.ReadAllText(origem) == "{INVALIDO", "erro não publica backup");
+            Verificar(!Directory.GetFiles(pasta.FullName, "*.tmp").Any(), "temporários removidos");
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
     public static void Executar()
     {
         JanelaForaDoCalendarioUtc();
@@ -776,6 +816,7 @@ public static class AgendaSalasTests
         PrimeiraVagaAPartirDeHoraLocal();
         AlternativasDeHorarioPorSala();
         PersistenciaLocal();
+        BackupValidadoEExclusivo();
         PersistenciaPreservaIdsCancelados();
         HistoricoCancelamentosPersistido();
         PersistenciaNaoConfundeFalhaComAusencia();

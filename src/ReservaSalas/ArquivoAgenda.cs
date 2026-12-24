@@ -25,13 +25,9 @@ public static class ArquivoAgenda
     public static AgendaSalas Carregar(string caminho)
     {
         ValidarCaminho(caminho);
-        Documento? documento;
         try
         {
-            var bytes = LerLimitado(caminho);
-            using var json = JsonDocument.Parse(bytes);
-            ValidarChavesUnicas(json.RootElement);
-            documento = JsonSerializer.Deserialize<Documento>(bytes, Opcoes);
+            return Desserializar(LerLimitado(caminho));
         }
         catch (FileNotFoundException)
         {
@@ -40,6 +36,17 @@ public static class ArquivoAgenda
         catch (DirectoryNotFoundException)
         {
             return new AgendaSalas();
+        }
+    }
+
+    private static AgendaSalas Desserializar(byte[] bytes)
+    {
+        Documento? documento;
+        try
+        {
+            using var json = JsonDocument.Parse(bytes);
+            ValidarChavesUnicas(json.RootElement);
+            documento = JsonSerializer.Deserialize<Documento>(bytes, Opcoes);
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
@@ -122,23 +129,48 @@ public static class ArquivoAgenda
         if (bytes.Length > LimiteBytes)
             throw new InvalidDataException("O arquivo ultrapassa 1 MB.");
 
-        var pasta = Path.GetDirectoryName(Path.GetFullPath(caminho))!;
+        GravarAtomicamente(bytes, caminho, substituir: true);
+    }
+
+    /// <summary>Copy the exact validated snapshot without replacing an existing destination.</summary>
+    public static void CriarBackup(string origem, string destino)
+    {
+        ValidarCaminho(origem);
+        ValidarCaminho(destino);
+        var bytes = LerLimitado(origem);
+        _ = Desserializar(bytes);
+        GravarAtomicamente(bytes, destino, substituir: false);
+    }
+
+    private static void GravarAtomicamente(byte[] bytes, string caminho, bool substituir)
+    {
+        caminho = Path.GetFullPath(caminho);
+        var pasta = Path.GetDirectoryName(caminho)!;
         Directory.CreateDirectory(pasta);
         var temporario = Path.Combine(pasta,
             ".agenda-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var criado = false;
         try
         {
-            using (var arquivo = new FileStream(temporario, FileMode.CreateNew,
-                FileAccess.Write, FileShare.None))
+            var opcoes = new FileStreamOptions
             {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
+            if (!OperatingSystem.IsWindows())
+                opcoes.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var arquivo = new FileStream(temporario, opcoes))
+            {
+                criado = true;
                 arquivo.Write(bytes);
                 arquivo.Flush(flushToDisk: true);
             }
-            File.Move(temporario, caminho, overwrite: true);
+            File.Move(temporario, caminho, overwrite: substituir);
         }
         finally
         {
-            if (File.Exists(temporario)) File.Delete(temporario);
+            if (criado && File.Exists(temporario)) File.Delete(temporario);
         }
     }
 
