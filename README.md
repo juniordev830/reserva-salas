@@ -17,11 +17,11 @@ flowchart TD
     end
     subgraph regras["Núcleos independentes"]
         legado("Reservas simples e conflitos<br/>Domain.cs · ReservaService")
-        agenda("Recursos, vagas e reagendamento<br/>AgendaSalas.cs · AgendaSalas")
+        agenda("Cadastro, reservas, vagas e cancelamentos<br/>AgendaSalas.cs · AgendaSalas")
     end
     subgraph disco["Persistência local opcional"]
         arquivo("Leitura e gravação validadas<br/>ArquivoAgenda.cs")
-        json("Snapshot versionado<br/>arquivo JSON local")
+        json("Snapshot v1/v2 local<br/>ativos e recibos de cancelamento")
     end
     cliente -->|cria e cancela reservas simples| legado
     cliente -->|cadastro e consulta detalhada| agenda
@@ -50,9 +50,16 @@ A persistência em JSON é usada pela agenda detalhada, não pelo núcleo legado
 - Recursos com código, descrição e capacidade (1 a 500 pessoas). Use `AtualizarRecurso(codigo, descricao, capacidade)` para corrigir a descrição ou ajustar a lotação sem recadastrar a sala. O código e as reservas não mudam; reduzir a lotação abaixo do tamanho de um grupo já reservado é rejeitado sem alterar a sala.
 - Reservas com `DateTimeOffset`, entre 08h e 20h, com duração de 15 minutos a 12 horas.
 - Prevenção de conflitos, reagendamento atômico, cancelamento e filtros.
+- Na agenda detalhada, `Cancelar(id)` libera o horário e registra um recibo mínimo; `Cancelamentos()` consulta os recibos por ID, separados das reservas ativas. Cada recibo conserva ID, código do recurso e intervalo originalmente reservado, sem nome do responsável nem quantidade de participantes. O cancelamento repetido é rejeitado e o histórico continua acessível mesmo se o recurso for removido. O núcleo legado continua removendo reservas em memória, sem histórico persistente.
 - A agenda detalhada move uma reserva para outro recurso via `Reagendar(id, novoRecurso, inicio, fim)`. O ID, o responsável e os participantes são preservados. Se o destino estiver ocupado ou não tiver capacidade suficiente, a reserva original permanece intacta.
 - Consulta de horários livres em intervalos de 30 minutos e resumo de ocupação.
-- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes. Ao carregar, arquivo ou pasta inexistente inicia uma agenda vazia; uma pasta no lugar do arquivo ou falta de acesso é erro de leitura, não uma agenda vazia. Descrições de recursos e nomes de responsáveis com caracteres Unicode incompletos são rejeitados antes de alterar a agenda; acentos e emojis válidos são preservados no JSON. Campos desconhecidos na raiz ou dentro de recursos e reservas são rejeitados ao carregar, para evitar a perda silenciosa de metadados em uma gravação posterior.
+- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes. Ao carregar, arquivo ou pasta inexistente inicia uma agenda vazia; uma pasta no lugar do arquivo ou falta de acesso é erro de leitura, não uma agenda vazia. Descrições de recursos e nomes de responsáveis com caracteres Unicode incompletos são rejeitados antes de alterar a agenda; acentos e emojis válidos são preservados no JSON. Campos desconhecidos ou repetidos são rejeitados ao carregar, inclusive dentro de recursos, reservas e cancelamentos, para evitar alterações silenciosas de metadados.
+
+### Compatibilidade dos snapshots
+
+A leitura aceita a versão 1 (sem recibos; cancelamentos antigos não podem ser reconstruídos) e a versão 2 (com a coleção `Cancelamentos` e o `ProximoId` obrigatório). O próximo salvamento grava a versão 2, sem alterar arquivos durante a leitura. O programa recusa recibos com identificadores repetidos, intervalos inválidos ou colisões com reservas ativas. Leitores antigos não aceitam a versão 2: preserve uma cópia original v1 se precisar continuar usando a versão anterior. O limite de 1 MB inclui o histórico; um salvamento acima desse limite falha antes de sobrescrever o arquivo.
+
+A biblioteca destina-se a um consumidor local, com chamadas à agenda detalhada serializadas externamente. A substituição de snapshots é atômica, mas não protege de atualizações perdidas entre diferentes processos ou instâncias.
 
 ### Primeira vaga que comporta o grupo
 
@@ -113,10 +120,10 @@ Nesse caso, a agenda rejeita o parâmetro `dia` sem alterar reservas.
 
 ## Critérios para concluir a primeira versão
 
-- [ ] Implementar o fluxo principal com validação de entradas e tratamento de erros.
-- [ ] Documentar instalação, configuração e execução com comandos reproduzíveis.
-- [ ] Adicionar exemplos de uso e dados fictícios.
-- [ ] Verificar os casos principais e limites e registrar os resultados.
+- [x] Implementar o fluxo principal com validação de entradas e tratamento de erros.
+- [x] Documentar instalação, configuração e execução com comandos reproduzíveis.
+- [x] Adicionar exemplos de uso e dados fictícios.
+- [x] Verificar os casos principais e limites com o [guia de validação](docs/GUIA_DE_VALIDACAO.md) e os testes executáveis.
 
 ## Primeiro uso
 
@@ -165,7 +172,8 @@ O GitHub Actions executa a validação em pushes e pull requests. A persistênci
 
 ## Privacidade e configuração
 
-Usar dados fictícios nos exemplos e manter senhas, tokens, arquivos pessoais e credenciais fora do controle de versão.
+Usar dados fictícios nos exemplos e manter senhas, tokens, arquivos pessoais e credenciais fora do controle de versão. Os snapshots são JSON sem criptografia e as reservas ativas contêm o nome do responsável. Recibos não retêm esse nome nem o tamanho do grupo, mas códigos e horários também podem revelar informações sobre a organização. Restrinja o acesso ao arquivo e às cópias de segurança; não compartilhe dados reais.
+
 
 ## Licença
 

@@ -12,7 +12,8 @@ public static class ArquivoAgenda
 {
     private const int LimiteBytes = 1_000_000;
     private sealed record Documento(
-        int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas, int? ProximoId = null);
+        int Versao, RecursoInfo[] Recursos, ReservaDetalhada[] Reservas, int? ProximoId = null,
+        CancelamentoReserva[]? Cancelamentos = null);
 
     private static readonly JsonSerializerOptions Opcoes = new()
     {
@@ -27,7 +28,10 @@ public static class ArquivoAgenda
         Documento? documento;
         try
         {
-            documento = JsonSerializer.Deserialize<Documento>(LerLimitado(caminho), Opcoes);
+            var bytes = LerLimitado(caminho);
+            using var json = JsonDocument.Parse(bytes);
+            ValidarChavesUnicas(json.RootElement);
+            documento = JsonSerializer.Deserialize<Documento>(bytes, Opcoes);
         }
         catch (FileNotFoundException)
         {
@@ -37,12 +41,14 @@ public static class ArquivoAgenda
         {
             return new AgendaSalas();
         }
-        catch (JsonException error)
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
-            throw new InvalidDataException("O arquivo contém JSON inválido ou incompatível com o formato da agenda.", error);
+            throw new InvalidDataException("O arquivo contém JSON inválido ou incompatível com o formato da agenda.");
         }
-        if (documento is null || documento.Versao != 1 ||
-            documento.Recursos is null || documento.Reservas is null)
+        if (documento is null || documento.Versao is not (1 or 2) ||
+            documento.Recursos is null || documento.Reservas is null ||
+            (documento.Versao == 1 && documento.Cancelamentos is not null) ||
+            (documento.Versao == 2 && (documento.Cancelamentos is null || documento.ProximoId is null)))
             throw new InvalidDataException("Versão ou estrutura inválida.");
         int recursoInvalido = Array.FindIndex(documento.Recursos, item => item is null);
         if (recursoInvalido >= 0)
@@ -50,15 +56,42 @@ public static class ArquivoAgenda
         int reservaInvalida = Array.FindIndex(documento.Reservas, item => item is null);
         if (reservaInvalida >= 0)
             throw new InvalidDataException($"Reserva inválida na posição {reservaInvalida + 1}.");
+        if (documento.Cancelamentos is not null)
+        {
+            int cancelamentoInvalido = Array.FindIndex(documento.Cancelamentos, item => item is null);
+            if (cancelamentoInvalido >= 0)
+                throw new InvalidDataException($"Cancelamento inválido na posição {cancelamentoInvalido + 1}.");
+        }
         try
         {
-            return AgendaSalas.Restaurar(documento.Recursos, documento.Reservas, documento.ProximoId);
+            return AgendaSalas.Restaurar(documento.Recursos, documento.Reservas,
+                documento.ProximoId, documento.Cancelamentos);
         }
         catch (Exception error) when (
             error is ArgumentException or InvalidOperationException
             or KeyNotFoundException or OverflowException)
         {
-            throw new InvalidDataException("O arquivo contém reservas inválidas.", error);
+            throw new InvalidDataException("O arquivo contém recursos, reservas ou cancelamentos inválidos.");
+        }
+    }
+
+    private static void ValidarChavesUnicas(JsonElement elemento)
+    {
+        // Evita que o desserializador aceite a última ocorrência em silêncio.
+        if (elemento.ValueKind == JsonValueKind.Object)
+        {
+            var chaves = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var propriedade in elemento.EnumerateObject())
+            {
+                if (!chaves.Add(propriedade.Name))
+                    throw new InvalidDataException("O arquivo contém campos JSON repetidos.");
+                ValidarChavesUnicas(propriedade.Value);
+            }
+        }
+        else if (elemento.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in elemento.EnumerateArray())
+                ValidarChavesUnicas(item);
         }
     }
 
@@ -82,8 +115,9 @@ public static class ArquivoAgenda
     {
         ArgumentNullException.ThrowIfNull(agenda);
         ValidarCaminho(caminho);
-        var documento = new Documento(1,
-            agenda.Recursos().ToArray(), agenda.Reservas().ToArray(), agenda.ProximoId);
+        var documento = new Documento(2,
+            agenda.Recursos().ToArray(), agenda.Reservas().ToArray(), agenda.ProximoId,
+            agenda.Cancelamentos().ToArray());
         var bytes = JsonSerializer.SerializeToUtf8Bytes(documento, Opcoes);
         if (bytes.Length > LimiteBytes)
             throw new InvalidDataException("O arquivo ultrapassa 1 MB.");
