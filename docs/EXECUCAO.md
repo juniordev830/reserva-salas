@@ -14,8 +14,9 @@ O CI valida o esquema e usa credenciais efêmeras para verificar permissões, su
 ## Backup e recuperação PostgreSQL local
 
 A cópia da biblioteca JSON não protege a API. Para a base experimental, em
-Linux/POSIX com Python 3 e ferramentas PostgreSQL da mesma versão principal
-ou mais recente que o servidor, prepare uma pasta **nova e privada**, fora do
+Linux/POSIX com Python 3 e clientes `psql`, `pg_dump` e `pg_restore` da mesma
+versão principal do servidor de origem **e do servidor de recuperação** (16 com
+16, 17 com 17), prepare uma pasta **nova e privada**, fora do
 repositório e sob ancestrais controlados pelo operador:
 
 ```sh
@@ -28,7 +29,10 @@ python3 scripts/postgres_backup.py "$backup_dir/reservas.dump"
 ```
 
 O utilitário exige as quatro variáveis de conexão explícitas (IPv4/IPv6 loopback
-e identificadores simples); utiliza `pg_dump` em formato customizado e
+e identificadores simples); confere as versões de `pg_dump` e `pg_restore` contra
+a versão principal da origem por uma consulta somente leitura. Um cliente mais
+novo pode emitir configurações desconhecidas no servidor anterior; não é aceito
+no fluxo local. O utilitário utiliza `pg_dump` em formato customizado e
 `pg_restore --list` para conferir o índice. Ele só publica um arquivo privado
 0600 completo, sem substituir um destino existente (inclusive links).
 Uma falha não deve apagar uma cópia anterior; confira o arquivo antes de
@@ -54,7 +58,7 @@ das migrações, as restrições e o fluxo de reserva antes de usar a cópia.
 O teste `tests/postgres_recovery.py`, executado pelo CI após o teste HTTP,
 faz essa verificação em bancos descartáveis únicos; compara fingerprints sem
 imprimir identificadores, testa colisão de horários, continuação da identidade,
-permissões restritas, destinos/links existentes, corrida de publicação,
+versões incompatíveis, permissões restritas, destinos/links existentes, corrida de publicação,
 limpeza de falhas e arquivo truncado. Não execute esse teste numa base real.
 
 A cópia contém dados e identificadores de responsáveis, **sem criptografia**.

@@ -26,7 +26,24 @@ def connection_environment():
         if key in os.environ:
             env[key] = os.environ[key]
     env["PGCONNECT_TIMEOUT"] = "10"
+    env["LC_ALL"] = "C"
     return env
+
+
+def check_client_major(env):
+    # Newer dump clients can emit configuration unsupported by an older
+    # restoration server (for example transaction_timeout). Require the same
+    # major for this local same-version recovery workflow.
+    def output(command):
+        return subprocess.run(command, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, check=True,
+                              text=True, timeout=15).stdout.strip()
+
+    server = int(output(["psql", "-X", "-w", "-Atc", "SHOW server_version_num"])) // 10000
+    for tool in ("pg_dump", "pg_restore"):
+        match = re.search(r"\(PostgreSQL\) (\d+)\.", output([tool, "--version"]))
+        if not match or int(match.group(1)) != server:
+            raise ValueError("Use clientes PostgreSQL da mesma versão principal do servidor")
 
 
 def create_backup(destination):
@@ -49,6 +66,7 @@ def create_backup(destination):
             pass
         else:
             raise FileExistsError("O destino já existe")
+        check_client_major(env)
         # A new private file, even with an unsafe caller umask.
         candidate = ".reserva-" + secrets.token_hex(16) + ".tmp"
         fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW,

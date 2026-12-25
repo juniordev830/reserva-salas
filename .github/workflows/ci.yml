@@ -75,8 +75,19 @@ jobs:
           RESERVA_RECOVERY_TEST: '1'
         run: |
           cd "$CANDIDATE_ROOT"
+          # A newer client can produce SQL settings unknown to the PG16 server.
+          # Match the service's major version instead of using the runner default.
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client-16
+          fi
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
           pg_dump --version
           pg_restore --version
+          pg_dump --version | grep -E '^pg_dump \(PostgreSQL\) 16\.'
+          pg_restore --version | grep -E '^pg_restore \(PostgreSQL\) 16\.'
+          server_version="$(psql -X -w -Atc 'SHOW server_version_num')"
+          test "$((server_version / 10000))" -eq 16
           python3 tests/postgres_recovery.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

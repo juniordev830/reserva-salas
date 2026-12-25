@@ -4,6 +4,8 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -99,7 +101,29 @@ def main():
             missing = "does_not_exist_" + uuid.uuid4().hex
             names_before = set(root.iterdir())
             backup(root / "failed.dump", ok=False, env=dict(os.environ, PGDATABASE=missing))
-            assert set(root.iterdir()) == names_before, "failed dump left temporary files"
+            assert set(root.iterdir()) == names_before, "failed connection left temporary files"
+            # Reproduce the unsafe client/server combination without actually
+            # producing an archive incompatible with the source's major version.
+            tools = root / "test-bin"
+            tools.mkdir()
+            fake_restore = tools / "pg_restore"
+            fake_restore.write_text("#!/bin/sh\nprintf 'pg_restore (PostgreSQL) 18.7\\n'\n")
+            fake_restore.chmod(0o700)
+            test_env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"])
+            backup(root / "mismatch.dump", ok=False, env=test_env)
+            assert not (root / "mismatch.dump").exists()
+            fake_restore.unlink()
+            # Simulate a subprocess failure after the private temporary file
+            # has been created. Remain on the actual client's major version.
+            fake_dump = tools / "pg_dump"
+            real_dump = shlex.quote(shutil.which("pg_dump"))
+            fake_dump.write_text("#!/bin/sh\n"
+                                 f'if [ "$1" = "--version" ]; then exec {real_dump} "$@"; fi\n'
+                                 "printf 'partial dump'; exit 1\n")
+            fake_dump.chmod(0o700)
+            backup(root / "failed.dump", ok=False, env=test_env)
+            assert not (root / "failed.dump").exists()
+            assert not list(root.glob(".reserva-*.tmp")), "failed dump left temporary files"
             raced = root / "raced.dump"
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
                 codes = list(pool.map(
@@ -144,7 +168,7 @@ def main():
                 assert new_id > max_id, "identity did not continue"
             assert destination.read_bytes() == original
             assert fingerprint(source) == before, "backup or recovery changed the source"
-            print("OK: private backup, exclusive destination, path safety, failed dump cleanup, "
+            print("OK: matched major versions, private backup, exclusive destination, path safety, failed dump cleanup, "
                   "restored rows/schema/identities, conflict guard, damaged archive rollback, unchanged source")
     finally:
         # Drop only the uniquely named disposable databases created successfully above.
