@@ -24,6 +24,13 @@ flowchart TD
         json("Snapshot v1/v2 local<br/>ativos e recibos de cancelamento")
         copia("Backup validado<br/>destino exclusivo")
     end
+    subgraph web["Aplicação web experimental (independente)"]
+        navegador("React · token em memória<br/>frontend/src/main.tsx")
+        api("ASP.NET Core · JWT + sujeito<br/>src/ReservaSalas.Api/Program.cs")
+        db("EF Core + PostgreSQL<br/>BookingDb.cs · InitialSchema.cs")
+        navegador -->|HTTP loopback autenticado| api
+        api -->|transação serializável e exclusão GiST| db
+    end
     cliente -->|cria e cancela reservas simples| legado
     cliente -->|cadastro e consulta detalhada| agenda
     cliente -.->|salva ou abre agenda sob pedido| arquivo
@@ -34,18 +41,20 @@ flowchart TD
     classDef ui fill:#DCECFB,stroke:#587B9A,color:#172C42
     classDef domain fill:#DDF2E6,stroke:#498467,color:#193B2C
     classDef disk fill:#FBE8D7,stroke:#A07146,color:#462D1A
-    class cliente ui
-    class legado,agenda domain
-    class arquivo,json,copia disk
+    class cliente,navegador ui
+    class legado,agenda,api domain
+    class arquivo,json,copia,db disk
     style entrada fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style regras fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style disco fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
+    style web fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
 ```
 
 No código: [núcleo legado](src/ReservaSalas/Domain.cs),
 [agenda detalhada](src/ReservaSalas/AgendaSalas.cs) e
 [snapshots locais](src/ReservaSalas/ArquivoAgenda.cs).
 A persistência em JSON é usada pela agenda detalhada, não pelo núcleo legado.
+A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/ReservaSalas.Api/InitialSchema.cs) separado; não replica os horários, lotações ou recibos da biblioteca. A API aceita apenas sujeito JWT inequívoco e limita cancelamentos ao próprio responsável ou administrador. Cancelamento alheio e inexistente retornam 404.
 
 ## Funcionalidades da agenda detalhada
 
@@ -111,7 +120,7 @@ Nesse caso, a agenda rejeita o parâmetro `dia` sem alterar reservas.
 
 ## Tecnologias implementadas
 
-.NET 8 e C#.
+.NET 8 e C# na biblioteca; API experimental ASP.NET Core, Entity Framework Core e PostgreSQL; interface React/TypeScript com Node.js 24 e Vite. Docker Compose é opção local, conforme [execução](docs/EXECUCAO.md).
 
 ## Escopo da primeira versão
 
@@ -170,7 +179,7 @@ dotnet build src/ReservaSalas/ReservaSalas.csproj
 dotnet run --project tests/ReservaSalas.Tests/ReservaSalas.Tests.csproj
 ```
 
-O GitHub Actions executa a validação em pushes e pull requests. A persistência JSON é local e demonstrativa; não é banco multiusuário nem substitui uma API transacional.
+O GitHub Actions executa a validação em pushes e pull requests, incluindo API com banco descartável e build da interface com teste de isolamento de sessões no Chromium, a partir do candidato extraído. A persistência JSON é local e demonstrativa; não é banco multiusuário nem substitui uma API transacional.
 
 ## Privacidade e configuração
 
@@ -206,6 +215,6 @@ Use `ArquivoAgenda.CriarBackup(origem, destino)` para copiar os bytes de um
 snapshot v1/v2 válido sem migrar nem sobrescrever um destino existente.
 Em POSIX, snapshots novos e backups são privados (modo 0600 sujeito à umask);
 controle a ACL no Windows e as permissões de arquivos antigos.
-Veja o [guia do candidato 0.1.1](docs/CANDIDATO.md) para construir fontes
-reproduzíveis, executar um consumidor real e medir desempenho local. A licença
+Veja o [guia do candidato 0.1.2](docs/CANDIDATO.md) para construir fontes
+reproduzíveis, incluindo biblioteca, API, frontend e testes; o exemplo de consumidor mede apenas a biblioteca. A licença
 autoral permanece indefinida; o pacote é somente para validação interna.

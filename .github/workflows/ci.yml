@@ -41,14 +41,24 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: "8.0.x"
-      - run: dotnet test tests/ReservaSalas.UnitTests -c Release
-      - run: dotnet build src/ReservaSalas.Api -c Release
+      - name: Generate and extract the internal source candidate
+        run: |
+          python3 scripts/candidate.py "$RUNNER_TEMP/reserva-salas.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/reserva-salas.zip" "$RUNNER_TEMP/reserva-salas-candidate"
+          echo "CANDIDATE_ROOT=$RUNNER_TEMP/reserva-salas-candidate" >> "$GITHUB_ENV"
+      - run: |
+          cd "$CANDIDATE_ROOT"
+          dotnet restore tests/ReservaSalas.UnitTests --locked-mode
+          dotnet restore src/ReservaSalas.Api --locked-mode
+          dotnet test tests/ReservaSalas.UnitTests -c Release --no-restore
+          dotnet build src/ReservaSalas.Api -c Release --no-restore
       - name: Exercise API with a disposable database
         env:
           ConnectionStrings__Default: Host=127.0.0.1;Database=reservas;Username=reservas;Password=ci-disposable
           ApplyMigrations: 'true'
           ASPNETCORE_URLS: http://127.0.0.1:5098
         run: |
+          cd "$CANDIDATE_ROOT"
           export Jwt__Key="$(openssl rand -hex 32)"
           dotnet src/ReservaSalas.Api/bin/Release/net8.0/ReservaSalas.Api.dll &
           pid=$!
@@ -58,5 +68,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - working-directory: frontend
-        run: npm install --ignore-scripts && npm run build
+      - name: Build and smoke-test the extracted frontend
+        run: |
+          cd "$CANDIDATE_ROOT/frontend"
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+          npm run build
+          npx playwright-core install --with-deps --only-shell chromium
+          npm run test:browser
