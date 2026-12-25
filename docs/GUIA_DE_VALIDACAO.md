@@ -2,7 +2,7 @@
 
 ## O que o código faz
 
-Núcleo .NET de reserva de salas e prevenção de conflitos, sem sistema web publicado.
+Núcleo .NET de reserva de salas e prevenção de conflitos, além de API e cliente web experimentais independentes dos arquivos JSON. Não há sistema web publicado.
 
 ## Arquivos de referência
 
@@ -34,9 +34,13 @@ dotnet run --project tests/ReservaSalas.Tests/ReservaSalas.Tests.csproj --config
 ```
 A suíte imprime o número efetivamente executado de verificações da agenda e o resultado do smoke legado. O histórico não implica auditoria autenticada: o recibo não registra ator nem instante da operação, somente o intervalo cancelado.
 
+## Verificação da API e interface web
+
+Siga o [ambiente de execução](EXECUCAO.md) apenas com banco descartável. O teste [HTTP](../tests/api_integration.py) usa porta 5098 e uma chave efêmera `Jwt__Key`, com esquema aplicado a um banco novo: autorização, rejeição de sujeitos inválidos e ambíguos, privacidade do cancelamento (404), precisão de microssegundos, concorrência por sala e intervalos adjacentes. Não o execute em banco com dados reais. A interface usa `npm ci`, `npm run build` e `npm run test:browser` (Chromium instalado), com respostas fictícias de duas sessões alternadas.
+
 ## Próxima melhoria útil
 
-Antes de uso coletivo, definir timezone, concorrência transacional, calendário de salas e autenticação.
+Antes de uso coletivo, definir calendário e regras da versão web, recuperação do banco, auditoria, política de proteção de dados e homologação de identidade OIDC. A concorrência transacional e a autorização com credenciais locais de teste já têm cobertura, mas não substituem essas verificações.
 
 ### Antes de abrir PR
 

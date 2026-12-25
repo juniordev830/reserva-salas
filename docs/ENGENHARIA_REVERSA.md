@@ -4,9 +4,9 @@
 
 Disponibilidade, reserva de recursos e armazenamento local. Domain.cs aplica a regra de conflito. AgendaSalas.cs organiza recursos e consultas, e ArquivoAgenda.cs cuida das entradas e saídas do JSON.
 
-**Tecnologias identificadas** · C#, .NET 8.
+**Tecnologias identificadas** · C#, .NET 8 na biblioteca; ASP.NET Core, EF Core e PostgreSQL na API independente; React e TypeScript na interface experimental.
 
-**Revisão de referência** · `2e2a61950a7d`.
+**Revisão histórica da biblioteca** · `2e2a61950a7d`. A API experimental foi adicionada posteriormente, sem importar snapshots.
 
 ## Mapa do código
 
@@ -15,6 +15,10 @@ Disponibilidade, reserva de recursos e armazenamento local. Domain.cs aplica a r
 | [src/ReservaSalas/AgendaSalas.cs](../src/ReservaSalas/AgendaSalas.cs) | Implementação | `ReservaSalas`, `RecursoInfo`, `ReservaDetalhada`, `ResumoAgenda`, `AgendaSalas`, `CadastrarRecurso`, `ValidarPeriodo`, `ValidarReserva`, `Cancelar` |
 | [src/ReservaSalas/ArquivoAgenda.cs](../src/ReservaSalas/ArquivoAgenda.cs) | Implementação | `ReservaSalas`, `ArquivoAgenda`, `Documento`, `Salvar`, `ValidarCaminho`, `Carregar`, `LerLimitado`, `CaminhoPadrao` |
 | [src/ReservaSalas/Domain.cs](../src/ReservaSalas/Domain.cs) | Implementação | `ReservaSalas`, `IntervaloLivre`, `Reserva`, `ReservaService`, `VerificarDisponibilidade`, `Cancelar`, `Criar`, `NormalizarRecurso`, `Conflita` |
+
+| [src/ReservaSalas.Api/Program.cs](../src/ReservaSalas.Api/Program.cs) | Entrada HTTP e segurança | `Actor`, `IsAdmin`, autorização por sujeito, transação serializável, cancelamento filtrado por dono |
+| [src/ReservaSalas.Api/BookingDb.cs](../src/ReservaSalas.Api/BookingDb.cs) e [InitialSchema.cs](../src/ReservaSalas.Api/InitialSchema.cs) | Persistência PostgreSQL | entidades salas/reservas, relacionamento, restrições, exclusão de intervalos GiST |
+| [frontend/src/main.tsx](../frontend/src/main.tsx) | Cliente local | token em memória, requisições associadas à sessão, cancelamento de chamadas ao trocar token |
 
 ## Configuração e referências
 
