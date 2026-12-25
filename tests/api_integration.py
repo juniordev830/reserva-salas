@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -39,6 +40,25 @@ def call(method, path, actor=None, data=None, bearer=None):
     except urllib.error.HTTPError as error:
         return error.code, None
 
+
+# A deliberately invalid room payload exercises authentication and authorization
+# without accessing PostgreSQL or modifying state.
+def check_audience():
+    invalid_room = dict(name="", capacity=0)
+    for audience in ("reserva-salas/", "Reserva-Salas", "other", ["other", "reserva-salas/"]):
+        status, _ = call("POST", "rooms", data=invalid_room,
+                         bearer=token("admin", extra_claims={"aud": audience}))
+        assert status == 401, (audience, status)
+    for audience in ("reserva-salas", ["other", "reserva-salas"]):
+        status, _ = call("POST", "rooms", data=invalid_room,
+                         bearer=token("admin", extra_claims={"aud": audience}))
+        assert status == 400, (audience, status)
+    print("OK: exact JWT audience (including arrays)")
+
+
+check_audience()
+if sys.argv[1:] == ["--auth-only"]:
+    sys.exit(0)
 
 room = dict(name="Sala A", capacity=4)
 assert call("GET", "rooms")[0] == 401

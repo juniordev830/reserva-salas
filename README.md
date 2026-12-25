@@ -26,7 +26,7 @@ flowchart TD
     end
     subgraph web["Aplicação web experimental (independente)"]
         navegador("React · token em memória<br/>frontend/src/main.tsx")
-        api("ASP.NET Core · JWT + sujeito<br/>src/ReservaSalas.Api/Program.cs")
+        api("ASP.NET Core · JWT + público exato + sujeito<br/>src/ReservaSalas.Api/Program.cs")
         db("EF Core + PostgreSQL<br/>BookingDb.cs · InitialSchema.cs")
         dump("Cópia lógica privada<br/>scripts/postgres_backup.py")
         restored("Banco descartável separado<br/>restauração verificada")
@@ -58,7 +58,7 @@ No código: [núcleo legado](src/ReservaSalas/Domain.cs),
 [agenda detalhada](src/ReservaSalas/AgendaSalas.cs) e
 [snapshots locais](src/ReservaSalas/ArquivoAgenda.cs).
 A persistência em JSON é usada pela agenda detalhada, não pelo núcleo legado.
-A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/ReservaSalas.Api/InitialSchema.cs) separado; não replica os horários, lotações ou recibos da biblioteca. A API aceita apenas sujeito JWT inequívoco e limita cancelamentos ao próprio responsável ou administrador. Cancelamento alheio e inexistente retornam 404.
+A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/ReservaSalas.Api/InitialSchema.cs) separado; não replica os horários, lotações ou recibos da biblioteca. A API exige o público JWT exato (inclusive maiúsculas e barra final) e sujeito inequívoco, e limita cancelamentos ao próprio responsável ou administrador. Cancelamento alheio e inexistente retornam 404.
 
 ## Funcionalidades da agenda detalhada
 

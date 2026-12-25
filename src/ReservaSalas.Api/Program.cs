@@ -21,11 +21,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         o.Authority = authority;
         o.Audience = builder.Configuration["Jwt:Audience"] ?? "reserva-salas";
         o.TokenValidationParameters.ClockSkew = TimeSpan.FromMinutes(1);
+        o.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
         return;
     }
     o.TokenValidationParameters = new TokenValidationParameters {
         ValidateIssuer = true, ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "reserva-salas",
+        // JWT audiences are case-sensitive identifiers, not normalized URLs.
         ValidateAudience = true, ValidAudience = builder.Configuration["Jwt:Audience"] ?? "reserva-salas",
+        IgnoreTrailingSlashWhenValidatingAudience = false,
         ValidateIssuerSigningKey = true, IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
         ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 }, ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1)
     };
