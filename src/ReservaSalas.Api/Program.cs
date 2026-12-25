@@ -73,9 +73,8 @@ api.MapPost("/bookings", async (BookingInput input, BookingDb db, ClaimsPrincipa
         var booking = new Booking { RoomId = input.RoomId, StartsAt = input.StartsAt, EndsAt = input.EndsAt, OwnerId = actor };
         db.Bookings.Add(booking); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
         return Results.Created($"/api/bookings/{booking.Id}", booking);
-    } catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: "40001" or "23P01" }) {
-        return Results.Conflict(new { error = "Concurrent booking; retry" });
-    } catch (Npgsql.PostgresException e) when (e.SqlState is "40001" or "23P01") {
+    } catch (Exception e) when (e.GetBaseException() is Npgsql.PostgresException { SqlState: "40001" or "23P01" or "40P01" }) {
+        // EF may wrap a serialization failure in InvalidOperationException.
         return Results.Conflict(new { error = "Concurrent booking; retry" });
     }
 });
