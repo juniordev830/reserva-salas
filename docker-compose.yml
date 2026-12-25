@@ -15,11 +15,12 @@ services:
     build: .
     environment:
       ConnectionStrings__Default: Host=postgres;Port=5432;Database=reservas;Username=reservas;Password=${POSTGRES_PASSWORD}
+      ApplyMigrations: "true"
       Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
       Jwt__Issuer: ${JWT_ISSUER:-reserva-salas}
       Jwt__Audience: ${JWT_AUDIENCE:-reserva-salas}
       Frontend__Origin: http://localhost:5173
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
 volumes:

@@ -1,34 +1,11 @@
-# Execução e limitações
+# Ambiente local para salas
 
-## Pré-requisitos
-.NET SDK 8, Node.js 20+, Docker Compose e PostgreSQL.
+Este protótipo é independente da agenda JSON. Use uma base PostgreSQL 16 vazia e dados fictícios. As migrações não importam arquivos da agenda.
 
-## Build e testes
-```bash
-dotnet build src/ReservaSalas.Api/ReservaSalas.Api.csproj
-dotnet test tests/ReservaSalas.UnitTests/ReservaSalas.UnitTests.csproj
-cd frontend && npm install && npm run build
-```
+1. Copie `.env.example` para `.env`. Defina valores distintos para a senha do banco e a chave de assinatura usando `openssl rand -hex 32` para cada um. Mantenha esse arquivo fora do Git.
+2. Execute `docker compose up --build`. A API em http://localhost:8080/health usa a porta local do computador. A migração inicial requer permissão para instalar btree_gist, que impede que duas reservas usem a mesma sala no mesmo período. Fora do Compose, ative ApplyMigrations apenas ao inicializar uma base de desenvolvimento controlada.
+3. Em frontend, com Node 24, rode `npm install` e `npm run dev`. Acesse http://localhost:5173. Use um token de acesso de curta duração de um emissor de teste com sub, exp, iss e aud válidos. O formulário mantém o token em memória até o recarregamento.
+4. O modo local usa HS256 e o emissor e público configurados em .env. Para validação OIDC, defina Jwt__Authority com a URL HTTPS do provedor na API e configure Jwt__Audience. Nesse modo a API exige a assinatura do provedor. A obtenção do token ocorre fora da aplicação.
+5. Um administrador com papel admin cria salas por POST /api/rooms com um corpo como `{"name":"Sala A","capacity":4}`. Cada usuário consulta e cancela as próprias reservas. Administradores podem consultar e cancelar todas.
 
-## Banco de dados
-O modelo EF Core está implementado, mas **a migração inicial ainda precisa ser gerada e revisada** antes do primeiro uso:
-```bash
-dotnet tool install --global dotnet-ef --version 8.0.11
-dotnet ef migrations add InitialCreate --project src/ReservaSalas.Api --startup-project src/ReservaSalas.Api
-dotnet ef database update --project src/ReservaSalas.Api --startup-project src/ReservaSalas.Api
-```
-Defina ConnectionStrings__Default e Jwt__Key no ambiente antes dos comandos. Execute a migração antes de iniciar a API. Não use EnsureCreated em produção.
-
-## Desenvolvimento
-Copie .env.example para .env e substitua os segredos por valores aleatórios. Execute `docker compose up --build` para subir PostgreSQL e API (após a migração). No frontend, execute `npm install && npm run dev`. A API usa localhost:8080 e o frontend localhost:5173.
-
-## Autenticação
-A API **valida** JWTs assinados por chave simétrica configurada, com issuer, audience e expiração. Ela **não emite tokens nem possui login**. Configure um provedor emissor confiável para uso real; o formulário atual aceita um token de desenvolvimento fornecido externamente. A criação de salas requer role `admin`. O cancelamento exige ser o proprietário ou administrador.
-
-## Pendências para produção
-- Criar e versionar migrations e testes de integração com PostgreSQL.
-- Implementar login com provedor de identidade e renovação segura de sessão.
-- Testar serialização/conflitos concorrentes em PostgreSQL sob carga.
-- Adicionar trilha de auditoria, observabilidade e políticas de segurança.
-- Configurar HTTPS, rate limiting e políticas de implantação.
-- Executar builds e testes em CI antes de liberar deploy.
+O CI valida o esquema e usa credenciais efêmeras para verificar permissões, concorrência e intervalos adjacentes. O fluxo externo do provedor precisa ser homologado antes de implantação. Não exponha o ambiente de desenvolvimento à internet.
