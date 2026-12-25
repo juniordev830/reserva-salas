@@ -48,3 +48,7 @@ Antes de uso coletivo, definir calendário e regras da versão web, recuperaçã
 - [ ] README atualizado se o comando ou escopo mudou.
 - [ ] Dados privados e segredos fora do controle de versão.
 - [ ] Revisão em branch, sem merge automático.
+
+## Recuperação PostgreSQL experimental
+
+No CI, após a integração HTTP com PostgreSQL descartável, execute `tests/postgres_recovery.py` conforme [procedimento de execução](EXECUCAO.md#backup-e-recuperação-postgresql-local). O exercício usa bancos novos e compara a origem antes e depois, sem dados reais. O backup JSON da biblioteca e a recuperação lógica PostgreSQL são independentes.

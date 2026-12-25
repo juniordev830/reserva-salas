@@ -10,7 +10,7 @@ python3 scripts/test_candidate.py
 ```
 
 O ZIP usa lista explícita, manifesto SHA-256, metadados fixos e destino novo.
-Não contém dados, SDK, binários ou credenciais (`.env.example` só tem campos vazios e identificadores padrão). O teste compara dois ZIPs, verifica todos os hashes, extrai, reconstrói o mesmo ZIP, restaura a biblioteca sem fontes NuGet e executa o consumidor real com dados fictícios. A integração no CI valida, a partir do ZIP, a API com PostgreSQL descartável, os testes xUnit, o build frontend e um teste Chromium. NuGet usa restauração `--locked-mode` e npm usa `npm ci`, com lockfiles versionados. Dependências da aplicação web precisam ser instaladas separadamente conforme [execução](EXECUCAO.md). No pacote extraído, execute
+Não contém dados, SDK, binários ou credenciais (`.env.example` só tem campos vazios e identificadores padrão). O teste compara dois ZIPs, verifica todos os hashes, extrai, reconstrói o mesmo ZIP, restaura a biblioteca sem fontes NuGet e executa o consumidor real com dados fictícios. A integração no CI valida, a partir do ZIP, a API com PostgreSQL descartável, os testes xUnit, o exercício de backup/restauração PostgreSQL e o build frontend com teste Chromium. NuGet usa restauração `--locked-mode` e npm usa `npm ci`, com lockfiles versionados. Dependências da aplicação web precisam ser instaladas separadamente conforme [execução](EXECUCAO.md). No pacote extraído, execute
 `dotnet run --project examples/Consumer/Consumer.csproj -c Release`.
 
 O consumidor também mede cinco amostras após um aquecimento para salvar,
@@ -32,4 +32,4 @@ Use pastas locais privadas, não sincronizadas, e serialize os acessos extername
 A gravação sincroniza o arquivo antes de mover; não garante a persistência do
 diretório após perda de energia ou disco danificado. Mantenha cópias independentes.
 
-A recuperação por snapshot é exclusiva da biblioteca; não há backup/restauração do PostgreSQL demonstrado nesta versão. Para reverter alterações web, preserve os dados e o checkout anterior; não rode migrações destrutivas numa base real.
+A recuperação por snapshot é exclusiva da biblioteca. Para a API, use o [procedimento de backup e recuperação PostgreSQL local](EXECUCAO.md#backup-e-recuperação-postgresql-local), que não importa JSON. A restauração é demonstrada somente em outro banco descartável, não sobrescreve a origem e não substitui o planejamento de recuperação de produção. Para reverter alterações web, preserve os dados e o checkout anterior; não rode migrações destrutivas numa base real.

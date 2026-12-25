@@ -65,6 +65,44 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5098/health
           python3 tests/api_integration.py
+      - name: Verify private backup and disposable PostgreSQL recovery
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGDATABASE: reservas
+          PGUSER: reservas
+          PGPASSWORD: ci-disposable
+          RESERVA_RECOVERY_TEST: '1'
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          cd "$CANDIDATE_ROOT"
+          # Use the clients already present in this disposable PG16 service.
+          # A newer runner client can emit settings unsupported by the server.
+          # No archive mount: stdin/stdout carry the synthetic archive.
+          client_dir="$(mktemp -d "$RUNNER_TEMP/pg16-client.XXXXXX")"
+          trap 'rm -rf "$client_dir"' EXIT
+          for tool in pg_dump pg_restore psql createdb dropdb; do
+            cat > "$client_dir/$tool" <<'SH'
+          #!/bin/sh
+          set -eu
+          tool=${0##*/}
+          case "$tool" in
+            pg_dump|pg_restore|psql|createdb|dropdb) ;;
+            *) exit 2 ;;
+          esac
+          exec docker exec -i -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD \
+            "$POSTGRES_CONTAINER_ID" "$tool" "$@"
+          SH
+            chmod 700 "$client_dir/$tool"
+          done
+          export PATH="$client_dir:$PATH"
+          pg_dump --version
+          pg_restore --version
+          pg_dump --version | grep -E '^pg_dump \(PostgreSQL\) 16\.'
+          pg_restore --version | grep -E '^pg_restore \(PostgreSQL\) 16\.'
+          server_version="$(psql -X -w -Atc 'SHOW server_version_num')"
+          test "$((server_version / 10000))" -eq 16
+          python3 tests/postgres_recovery.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'

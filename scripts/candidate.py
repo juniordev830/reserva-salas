@@ -32,6 +32,7 @@ FILES = (
     'frontend/src/vite-env.d.ts',
     'frontend/tsconfig.json',
     'scripts/candidate.py',
+    'scripts/postgres_backup.py',
     'scripts/test_candidate.py',
     'src/ReservaSalas.Api/BookingDb.cs',
     'src/ReservaSalas.Api/InitialSchema.cs',
@@ -51,6 +52,7 @@ FILES = (
     'tests/ReservaSalas.UnitTests/Usings.cs',
     'tests/ReservaSalas.UnitTests/packages.lock.json',
     'tests/api_integration.py',
+    'tests/postgres_recovery.py',
 )
 
 def build(destination):

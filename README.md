@@ -28,6 +28,10 @@ flowchart TD
         navegador("React · token em memória<br/>frontend/src/main.tsx")
         api("ASP.NET Core · JWT + sujeito<br/>src/ReservaSalas.Api/Program.cs")
         db("EF Core + PostgreSQL<br/>BookingDb.cs · InitialSchema.cs")
+        dump("Cópia lógica privada<br/>scripts/postgres_backup.py")
+        restored("Banco descartável separado<br/>restauração verificada")
+        db -.->|pg_dump, leitura consistente| dump
+        dump -.->|pg_restore, transação única| restored
         navegador -->|HTTP loopback autenticado| api
         api -->|transação serializável e exclusão GiST| db
     end
@@ -43,7 +47,7 @@ flowchart TD
     classDef disk fill:#FBE8D7,stroke:#A07146,color:#462D1A
     class cliente,navegador ui
     class legado,agenda,api domain
-    class arquivo,json,copia,db disk
+    class arquivo,json,copia,db,dump,restored disk
     style entrada fill:#F0F7FD,stroke:#587B9A,color:#172C42,rx:12,ry:12
     style regras fill:#EFF8F2,stroke:#498467,color:#193B2C,rx:12,ry:12
     style disco fill:#FFF4E8,stroke:#A07146,color:#462D1A,rx:12,ry:12
@@ -179,7 +183,7 @@ dotnet build src/ReservaSalas/ReservaSalas.csproj
 dotnet run --project tests/ReservaSalas.Tests/ReservaSalas.Tests.csproj
 ```
 
-O GitHub Actions executa a validação em pushes e pull requests, incluindo API com banco descartável e build da interface com teste de isolamento de sessões no Chromium, a partir do candidato extraído. A persistência JSON é local e demonstrativa; não é banco multiusuário nem substitui uma API transacional.
+O GitHub Actions executa a validação em pushes e pull requests, incluindo API com banco descartável, exercício de backup/restauração em outro banco descartável e build da interface com teste de isolamento de sessões no Chromium, a partir do candidato extraído. A persistência JSON é local e demonstrativa; não é banco multiusuário nem substitui uma API transacional.
 
 ## Privacidade e configuração
 
@@ -218,3 +222,5 @@ controle a ACL no Windows e as permissões de arquivos antigos.
 Veja o [guia do candidato 0.1.2](docs/CANDIDATO.md) para construir fontes
 reproduzíveis, incluindo biblioteca, API, frontend e testes; o exemplo de consumidor mede apenas a biblioteca. A licença
 autoral permanece indefinida; o pacote é somente para validação interna.
+
+A API experimental usa um backup lógico independente: [guia de recuperação PostgreSQL](docs/EXECUCAO.md#backup-e-recuperação-postgresql-local). O utilitário POSIX cria arquivo privado e não altera o banco de origem nem sobrescreve cópias existentes. Restore somente em destino novo e descartável; a demonstração compara os registros e as sequências e confirma que o banco restaurado impede conflitos. A cópia contém identificadores de responsáveis e não é criptografada.
