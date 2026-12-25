@@ -73,15 +73,29 @@ jobs:
           PGUSER: reservas
           PGPASSWORD: ci-disposable
           RESERVA_RECOVERY_TEST: '1'
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           cd "$CANDIDATE_ROOT"
-          # A newer client can produce SQL settings unknown to the PG16 server.
-          # Match the service's major version instead of using the runner default.
-          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-client-16
-          fi
-          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          # Use the clients already present in this disposable PG16 service.
+          # A newer runner client can emit settings unsupported by the server.
+          # No archive mount: stdin/stdout carry the synthetic archive.
+          client_dir="$(mktemp -d "$RUNNER_TEMP/pg16-client.XXXXXX")"
+          trap 'rm -rf "$client_dir"' EXIT
+          for tool in pg_dump pg_restore psql createdb dropdb; do
+            cat > "$client_dir/$tool" <<'SH'
+          #!/bin/sh
+          set -eu
+          tool=${0##*/}
+          case "$tool" in
+            pg_dump|pg_restore|psql|createdb|dropdb) ;;
+            *) exit 2 ;;
+          esac
+          exec docker exec -i -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD \
+            "$POSTGRES_CONTAINER_ID" "$tool" "$@"
+          SH
+            chmod 700 "$client_dir/$tool"
+          done
+          export PATH="$client_dir:$PATH"
           pg_dump --version
           pg_restore --version
           pg_dump --version | grep -E '^pg_dump \(PostgreSQL\) 16\.'

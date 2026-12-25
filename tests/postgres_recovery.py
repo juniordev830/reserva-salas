@@ -131,7 +131,7 @@ def main():
                                              capture_output=True, timeout=150).returncode,
                     range(2)))
             assert sorted(codes) == [0, 1], "two publishers claimed the same destination"
-            run(["pg_restore", "--list", str(raced)])
+            run(["pg_restore", "--list"], input=raced.read_bytes())
             assert not list(root.glob(".reserva-*.tmp"))
 
             for damaged in (False, True):
@@ -145,8 +145,8 @@ def main():
                     archive = root / "truncated.dump"
                     archive.write_bytes(original[:len(original)//2])
                 run(["pg_restore", "-w", "--single-transaction", "--exit-on-error",
-                     "--no-owner", "--no-privileges", "--dbname", target, str(archive)],
-                    env=env, ok=not damaged)
+                     "--no-owner", "--no-privileges", "--dbname", target],
+                    env=env, ok=not damaged, input=archive.read_bytes())
                 if damaged:
                     assert sql(target, "SELECT to_regclass('public.\"Rooms\"') IS NULL") == b"t\n"
                     continue

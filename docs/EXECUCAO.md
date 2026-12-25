@@ -56,7 +56,9 @@ arquivos de uma origem confiável; restaurar um arquivo PostgreSQL executa os
 comandos contidos nele. Depois compare dados e sequências, valide o histórico
 das migrações, as restrições e o fluxo de reserva antes de usar a cópia.
 O teste `tests/postgres_recovery.py`, executado pelo CI após o teste HTTP,
-faz essa verificação em bancos descartáveis únicos; compara fingerprints sem
+faz essa verificação em bancos descartáveis únicos com os clientes que já vêm
+na imagem PostgreSQL 16 do serviço, trocando o arquivo fictício por stdin/stdout
+sem montá-lo no contêiner; compara fingerprints sem
 imprimir identificadores, testa colisão de horários, continuação da identidade,
 versões incompatíveis, permissões restritas, destinos/links existentes, corrida de publicação,
 limpeza de falhas e arquivo truncado. Não execute esse teste numa base real.
