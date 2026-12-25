@@ -65,6 +65,19 @@ jobs:
           trap 'kill "$pid" || true' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5098/health
           python3 tests/api_integration.py
+      - name: Verify private backup and disposable PostgreSQL recovery
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGDATABASE: reservas
+          PGUSER: reservas
+          PGPASSWORD: ci-disposable
+          RESERVA_RECOVERY_TEST: '1'
+        run: |
+          cd "$CANDIDATE_ROOT"
+          pg_dump --version
+          pg_restore --version
+          python3 tests/postgres_recovery.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
