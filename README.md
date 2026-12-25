@@ -6,7 +6,7 @@ Reserva de salas e equipamentos com controle de conflitos, agenda diária, consu
 
 ## Estado atual
 
-Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em memória com prevenção de conflitos e cancelamento. O módulo `AgendaSalas` adiciona cadastro de recursos, agenda com horários, reagendamento, consulta de disponibilidade e snapshots JSON locais. Ainda não há API ou interface integrada.
+Aplicação de domínio em C# / .NET 8. O núcleo legado mantém reservas em memória com prevenção de conflitos e cancelamento. O módulo `AgendaSalas` adiciona cadastro de recursos, agenda com horários, reagendamento, consulta de disponibilidade e snapshots JSON locais. A [API experimental e o cliente React](docs/EXECUCAO.md) usam PostgreSQL e operam de forma independente dos arquivos da agenda.
 
 ### Mapa de arquitetura
 

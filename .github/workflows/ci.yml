@@ -19,3 +19,44 @@ jobs:
       - run: dotnet build src/ReservaSalas/ReservaSalas.csproj --configuration Release
       - run: dotnet run --project tests/ReservaSalas.Tests/ReservaSalas.Tests.csproj --configuration Release
       - run: python3 scripts/test_candidate.py
+  integrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: reservas
+          POSTGRES_USER: reservas
+          POSTGRES_PASSWORD: ci-disposable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U reservas -d reservas"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet test tests/ReservaSalas.UnitTests -c Release
+      - run: dotnet build src/ReservaSalas.Api -c Release
+      - name: Exercise API with a disposable database
+        env:
+          ConnectionStrings__Default: Host=127.0.0.1;Database=reservas;Username=reservas;Password=ci-disposable
+          ApplyMigrations: 'true'
+          ASPNETCORE_URLS: http://127.0.0.1:5098
+        run: |
+          export Jwt__Key="$(openssl rand -hex 32)"
+          dotnet src/ReservaSalas.Api/bin/Release/net8.0/ReservaSalas.Api.dll &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5098/health
+          python3 tests/api_integration.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - working-directory: frontend
+        run: npm install --ignore-scripts && npm run build
