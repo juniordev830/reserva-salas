@@ -1,5 +1,25 @@
 using ReservaSalas;
 
+// Isolated probe: a blocking regression must not hang the entire test suite.
+if (args.Length == 2 && args[0] == "--probe-fifo")
+{
+    var caminho = args[1];
+    foreach (var acao in new Action[] {
+        () => ArquivoAgenda.Inspecionar(caminho),
+        () => ArquivoAgenda.Carregar(caminho),
+        () => ArquivoAgenda.CriarBackup(caminho, caminho + ".backup")
+    })
+    {
+        try
+        {
+            acao();
+            throw new Exception("Entrada FIFO deveria ser recusada.");
+        }
+        catch (InvalidDataException) { }
+    }
+    return;
+}
+
 var service = new ReservaService();
 var inicio = new DateTime(2026, 11, 3, 9, 0, 0);
 var reserva = service.Reservar("Sala A", inicio, inicio.AddHours(2));

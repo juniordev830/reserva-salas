@@ -20,7 +20,7 @@ flowchart TD
         agenda("Cadastro, reservas, vagas e prévia de reagendamento<br/>AgendaSalas.cs · AgendaSalas")
     end
     subgraph disco["Persistência local opcional"]
-        arquivo("Leitura e gravação validadas, sem link final<br/>ArquivoAgenda.cs")
+        arquivo("Leitura, inspeção e gravação validadas, sem link final<br/>ArquivoAgenda.cs")
         json("Snapshot v1/v2 local<br/>ativos e recibos de cancelamento")
         copia("Backup validado<br/>destino exclusivo")
     end
@@ -228,6 +228,19 @@ local só é atualizado ao chamar `ArquivoAgenda.Salvar`.
 Use `ResumosDoDia(dia, deslocamentoFuso)` para consultar, por código, a ocupação e os minutos livres de todos os recursos, inclusive os sem reservas. A consulta é somente leitura e usa a mesma janela de 08h a 20h do resumo individual com fuso explícito.
 
 ## Candidato interno e recuperação
+
+Use `ArquivoAgenda.Inspecionar(caminho)` para verificar um snapshot existente (v1/v2)
+sem criar backup nem migrar o arquivo. O resultado `ResumoSnapshot` contém somente
+as contagens de recursos, reservas ativas e cancelamentos, sem nomes, IDs ou horários.
+Arquivo ausente é erro nessa operação, ao contrário de `Carregar`, que preserva
+a inicialização de uma agenda vazia. A inspeção não valida permissões de escrita,
+não reserva o arquivo para mudança futura e não substitui um backup independente.
+Um snapshot v1 registra zero recibos porque esse formato não contém o histórico.
+As contagens ainda podem revelar atividade e não devem ser divulgadas sem autorização.
+Use somente arquivos regulares de dados em diretórios confiáveis. Em Linux, a
+leitura rejeita tamanho zero antes da abertura (inclui FIFOs locais), evitando
+bloqueio nessa condição. A verificação não classifica todo tipo especial
+nem protege contra substituição concorrente do caminho.
 
 Use `ArquivoAgenda.CriarBackup(origem, destino)` para copiar os bytes de um
 snapshot v1/v2 válido sem migrar nem sobrescrever um destino existente.
