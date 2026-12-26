@@ -17,7 +17,7 @@ flowchart TD
     end
     subgraph regras["Núcleos independentes"]
         legado("Reservas simples e conflitos<br/>Domain.cs · ReservaService")
-        agenda("Cadastro, reservas, vagas e cancelamentos<br/>AgendaSalas.cs · AgendaSalas")
+        agenda("Cadastro, reservas, vagas e prévia de reagendamento<br/>AgendaSalas.cs · AgendaSalas")
     end
     subgraph disco["Persistência local opcional"]
         arquivo("Leitura e gravação validadas, sem link final<br/>ArquivoAgenda.cs")
@@ -98,6 +98,20 @@ deslocamentoFuso, participantes, aPartirDe)` retorna a primeira vaga de cada
 sala compatível na mesma grade. A lista é somente leitura e ordenada por
 horário e código. Se nenhuma sala comportar o grupo ou a duração, retorna
 uma lista vazia. O limite de horário local é opcional.
+
+### Prévia de reagendamento sem cancelar a reserva
+
+`AlternativasReagendamento(id, dia, deslocamentoFuso, aPartirDe)` usa a
+duração e o tamanho do grupo da reserva ativa para listar uma primeira vaga
+por recurso compatível. A consulta exclui somente o intervalo da própria
+reserva dos conflitos, permitindo reaproveitar parte ou todo o horário
+atual sem cancelar antes de decidir. Todas as outras reservas continuam
+bloqueando suas vagas. A lista é ordenada por horário e código, não contém
+responsáveis e não altera a agenda ou o snapshot. ID inexistente ou
+cancelado é rejeitado. O limite local opcional segue a grade de 30 minutos.
+A disponibilidade deve ser revalidada por `Reagendar` na confirmação; esta
+consulta não reserva nem garante exclusividade. Disponível na biblioteca,
+não como endpoint da API experimental.
 
 ### Resumo de ocupação no deslocamento da consulta
 

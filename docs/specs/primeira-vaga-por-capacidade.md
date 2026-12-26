@@ -19,3 +19,13 @@ do grupo sem consultar cada recurso manualmente.
   quando não há recursos elegíveis.
 - A consulta não reserva, não modifica a agenda nem expõe responsáveis.
   O formato JSON e a consulta de um recurso permanecem inalterados.
+
+## Prévia para reserva existente
+
+- `AlternativasReagendamento(id, dia, deslocamentoFuso, aPartirDe)` preserva
+  duração e grupo atuais, exclui somente a reserva ativa identificada da
+  verificação de conflito e usa os mesmos filtros da consulta por capacidade.
+- Devolve a primeira opção de cada recurso compatível em ordem de horário
+  e código, numa lista somente leitura; não divulga responsáveis.
+- Rejeita ID inexistente ou cancelado e mantém o estado intacto. Não cancela,
+  não grava e não confirma a transferência; `Reagendar` valida novamente.
