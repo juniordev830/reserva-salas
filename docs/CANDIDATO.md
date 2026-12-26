@@ -32,4 +32,6 @@ Use pastas locais privadas, não sincronizadas, e serialize os acessos extername
 A gravação sincroniza o arquivo antes de mover; não garante a persistência do
 diretório após perda de energia ou disco danificado. Mantenha cópias independentes.
 
+A biblioteca recusa links simbólicos e pontos de reanálise no caminho final de leitura, gravação e backup, inclusive links pendentes. A inspeção de atributos não é atômica com abertura/renomeação; use diretórios privados e confiáveis. Não há verificação de aliases físicos ou links em ancestrais. A regressão usa links simbólicos POSIX e preserva a origem e os destinos.
+
 A recuperação por snapshot é exclusiva da biblioteca. Para a API, use o [procedimento de backup e recuperação PostgreSQL local](EXECUCAO.md#backup-e-recuperação-postgresql-local), que não importa JSON. A restauração é demonstrada somente em outro banco descartável, não sobrescreve a origem e não substitui o planejamento de recuperação de produção. Para reverter alterações web, preserve os dados e o checkout anterior; não rode migrações destrutivas numa base real.
