@@ -797,6 +797,90 @@ public static class AgendaSalasTests
         finally { pasta.Delete(recursive: true); }
     }
 
+    private static void InspecaoEstritaDeSnapshot()
+    {
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-inspecao-");
+        try
+        {
+            var caminho = Path.Combine(pasta.FullName, "agenda.json");
+            var ausente = Path.Combine(pasta.FullName, "ausente.json");
+            var agenda = NovaAgenda();
+            agenda.Reservar("sala-a", "Pessoa fictícia", Hora(9), Hora(10), 2);
+            agenda.Cancelar(agenda.Reservar("sala-a", "Pessoa fictícia", Hora(10), Hora(11), 2).Id);
+            ArquivoAgenda.Salvar(agenda, caminho);
+            var antes = File.ReadAllBytes(caminho);
+            var arquivos = Directory.GetFiles(pasta.FullName);
+            Verificar(ArquivoAgenda.Inspecionar(caminho) == new ResumoSnapshot(2, 1, 1),
+                "inspeção devolve apenas contagens de recursos, reservas e recibos");
+            Verificar(File.ReadAllBytes(caminho).SequenceEqual(antes) &&
+                Directory.GetFiles(pasta.FullName).SequenceEqual(arquivos),
+                "inspeção não altera bytes nem cria arquivos");
+            DeveFalhar<FileNotFoundException>(() => ArquivoAgenda.Inspecionar(ausente));
+            Verificar(ArquivoAgenda.Carregar(ausente).Recursos().Count == 0,
+                "carregamento legado ainda inicializa agenda vazia");
+            File.WriteAllText(caminho, """{"Versao":1,"Recursos":[],"Reservas":[]}""");
+            antes = File.ReadAllBytes(caminho);
+            Verificar(ArquivoAgenda.Inspecionar(caminho) == new ResumoSnapshot(0, 0, 0),
+                "inspeção aceita v1 vazio sem migrá-lo");
+            Verificar(File.ReadAllBytes(caminho).SequenceEqual(antes), "v1 permanece intacto");
+            File.WriteAllText(caminho, "{INVALIDO");
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Inspecionar(caminho));
+            Verificar(File.ReadAllText(caminho) == "{INVALIDO" && !File.Exists(ausente),
+                "erro preserva origem e não cria destino");
+            if (!OperatingSystem.IsWindows())
+            {
+                var link = Path.Combine(pasta.FullName, "link.json");
+                File.CreateSymbolicLink(link, caminho);
+                DeveFalhar<IOException>(() => ArquivoAgenda.Inspecionar(link));
+                Verificar(new FileInfo(link).LinkTarget == caminho, "inspeção preserva link rejeitado");
+            }
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
+    private static void PersistenciaRecusaFifoLinux()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-fifo-");
+        try
+        {
+            var caminho = Path.Combine(pasta.FullName, "entrada.fifo");
+            var fifo = new System.Diagnostics.ProcessStartInfo("mkfifo") { UseShellExecute = false };
+            fifo.ArgumentList.Add(caminho);
+            using (var criador = System.Diagnostics.Process.Start(fifo)!)
+            {
+                if (!criador.WaitForExit(3000))
+                {
+                    criador.Kill();
+                    criador.WaitForExit();
+                    throw new Exception("mkfifo excedeu o limite de tempo.");
+                }
+                Verificar(criador.ExitCode == 0, "fixture FIFO criada");
+            }
+            var comando = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = false
+            };
+            if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet")
+                comando.ArgumentList.Add(typeof(AgendaSalasTests).Assembly.Location);
+            comando.ArgumentList.Add("--probe-fifo");
+            comando.ArgumentList.Add(caminho);
+            using var processo = System.Diagnostics.Process.Start(comando)!;
+            if (!processo.WaitForExit(5000))
+            {
+                processo.Kill(entireProcessTree: true);
+                processo.WaitForExit();
+                throw new Exception("Leitura do FIFO bloqueou o processo.");
+            }
+            Verificar(processo.ExitCode == 0, "inspeção, carga e backup recusam FIFO sem bloquear");
+            Verificar(!File.Exists(caminho + ".backup"), "FIFO recusado sem publicar backup");
+            var vazio = Path.Combine(pasta.FullName, "vazio.json");
+            File.WriteAllBytes(vazio, []);
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Inspecionar(vazio));
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
     private static void PersistenciaRecusaLinksSimbolicos()
     {
         if (OperatingSystem.IsWindows()) return; // Fixture POSIX sem privilégio especial.
@@ -874,6 +958,8 @@ public static class AgendaSalasTests
         AlternativasDeReagendamento();
         PersistenciaLocal();
         BackupValidadoEExclusivo();
+        InspecaoEstritaDeSnapshot();
+        PersistenciaRecusaFifoLinux();
         PersistenciaRecusaLinksSimbolicos();
         PersistenciaPreservaIdsCancelados();
         HistoricoCancelamentosPersistido();

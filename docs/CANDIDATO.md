@@ -21,6 +21,14 @@ ou validações posteriores no tempo medido. Não representa capacidade de produ
 
 Antes de alterar ou migrar dados, use `ArquivoAgenda.CriarBackup(origem, destino)`
 com destino novo. A cópia mantém os bytes, inclusive v1, após validar o snapshot.
+Para verificar a cópia existente sem migrá-la nem exibir seus registros, chame
+`ArquivoAgenda.Inspecionar(caminho)`. A inspeção retorna contagens, recusa
+arquivos inválidos ou ausentes e reutiliza as verificações de leitura do backup.
+Não certifica gravabilidade, recuperação futura ou identidade da cópia em outra leitura.
+Use somente arquivos regulares de dados em diretórios confiáveis. Em Linux, a
+leitura rejeita tamanho zero antes da abertura (inclui FIFOs locais), evitando
+bloqueio nessa condição. A verificação não classifica todo tipo especial
+nem protege contra substituição concorrente do caminho.
 Para recuperar, leia a cópia com `Carregar`; mantenha a cópia original e use
 outro caminho para salvamentos. Mantenha também o código da versão anterior;
 leitores v1 não entendem v2, portanto preserve snapshot v1 antes de migrar.

@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace ReservaSalas;
 
+/// <summary>Aggregate counts from a validated local snapshot, without individual records.</summary>
+public sealed record ResumoSnapshot(int Recursos, int ReservasAtivas, int Cancelamentos);
+
 /// <summary>
 /// Persist agenda snapshots in a single local JSON document.
 /// An atomic replace reduces the chance of a partial file after interruption.
@@ -37,6 +40,18 @@ public static class ArquivoAgenda
         {
             return new AgendaSalas();
         }
+    }
+
+    /// <summary>
+    /// Validate an existing snapshot and return counts without writing or migrating it.
+    /// Missing files are errors, unlike Carregar's empty-agenda initialization.
+    /// </summary>
+    public static ResumoSnapshot Inspecionar(string caminho)
+    {
+        ValidarCaminho(caminho);
+        var agenda = Desserializar(LerLimitado(caminho));
+        return new ResumoSnapshot(agenda.Recursos().Count, agenda.Reservas().Count,
+            agenda.Cancelamentos().Count);
     }
 
     private static AgendaSalas Desserializar(byte[] bytes)
@@ -105,6 +120,13 @@ public static class ArquivoAgenda
     private static byte[] LerLimitado(string caminho)
     {
         RecusarLinkFinal(caminho);
+        // A valid JSON snapshot is never empty. On Linux, a FIFO reports
+        // zero length even when data is queued; reject it before a blocking
+        // open. This is not a general special-file or race-proof check.
+        if (OperatingSystem.IsLinux() &&
+            (File.GetAttributes(caminho) & FileAttributes.Directory) == 0 &&
+            new FileInfo(caminho).Length == 0)
+            throw new InvalidDataException("O snapshot está vazio ou não é um arquivo regular de dados.");
         using var arquivo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var buffer = new MemoryStream();
         var bloco = new byte[8192];
