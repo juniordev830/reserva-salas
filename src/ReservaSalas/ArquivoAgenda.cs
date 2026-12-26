@@ -104,6 +104,7 @@ public static class ArquivoAgenda
 
     private static byte[] LerLimitado(string caminho)
     {
+        RecusarLinkFinal(caminho);
         using var arquivo = new FileStream(caminho, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var buffer = new MemoryStream();
         var bloco = new byte[8192];
@@ -145,6 +146,7 @@ public static class ArquivoAgenda
     private static void GravarAtomicamente(byte[] bytes, string caminho, bool substituir)
     {
         caminho = Path.GetFullPath(caminho);
+        RecusarLinkFinal(caminho);
         var pasta = Path.GetDirectoryName(caminho)!;
         Directory.CreateDirectory(pasta);
         var temporario = Path.Combine(pasta,
@@ -166,6 +168,7 @@ public static class ArquivoAgenda
                 arquivo.Write(bytes);
                 arquivo.Flush(flushToDisk: true);
             }
+            RecusarLinkFinal(caminho);
             File.Move(temporario, caminho, overwrite: substituir);
         }
         finally
@@ -181,6 +184,19 @@ public static class ArquivoAgenda
         return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             ".gx-reserva-salas", "agenda.json");
+    }
+
+    // A path attribute check is not atomic with open or rename. All callers
+    // must keep the parent directory private and under their control.
+    private static void RecusarLinkFinal(string caminho)
+    {
+        try
+        {
+            if ((File.GetAttributes(caminho) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Links simbólicos e pontos de reanálise não são aceitos.");
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
 
     private static void ValidarCaminho(string caminho)

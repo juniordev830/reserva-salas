@@ -797,6 +797,36 @@ public static class AgendaSalasTests
         finally { pasta.Delete(recursive: true); }
     }
 
+    private static void PersistenciaRecusaLinksSimbolicos()
+    {
+        if (OperatingSystem.IsWindows()) return; // Fixture POSIX sem privilégio especial.
+        var pasta = Directory.CreateTempSubdirectory("gx-agenda-links-");
+        try
+        {
+            var agenda = NovaAgenda();
+            var origem = Path.Combine(pasta.FullName, "origem.json");
+            var ausente = Path.Combine(pasta.FullName, "ausente.json");
+            var copia = Path.Combine(pasta.FullName, "copia.json");
+            ArquivoAgenda.Salvar(agenda, origem);
+            var antes = File.ReadAllBytes(origem);
+            foreach (var alvo in new[] { origem, ausente })
+            {
+                var link = Path.Combine(pasta.FullName, "link.json");
+                File.CreateSymbolicLink(link, alvo);
+                DeveFalhar<IOException>(() => ArquivoAgenda.Carregar(link));
+                DeveFalhar<IOException>(() => ArquivoAgenda.CriarBackup(link, copia));
+                DeveFalhar<IOException>(() => ArquivoAgenda.Salvar(agenda, link));
+                DeveFalhar<IOException>(() => ArquivoAgenda.CriarBackup(origem, link));
+                Verificar(new FileInfo(link).LinkTarget == alvo, "link permanece intacto");
+                Verificar(File.ReadAllBytes(origem).SequenceEqual(antes) &&
+                    !File.Exists(ausente) && !File.Exists(copia), "origem e destinos preservados");
+                File.Delete(link);
+            }
+            Verificar(!Directory.GetFiles(pasta.FullName, "*.tmp").Any(), "sem temporários residuais");
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
     public static void Executar()
     {
         JanelaForaDoCalendarioUtc();
@@ -817,6 +847,7 @@ public static class AgendaSalasTests
         AlternativasDeHorarioPorSala();
         PersistenciaLocal();
         BackupValidadoEExclusivo();
+        PersistenciaRecusaLinksSimbolicos();
         PersistenciaPreservaIdsCancelados();
         HistoricoCancelamentosPersistido();
         PersistenciaNaoConfundeFalhaComAusencia();

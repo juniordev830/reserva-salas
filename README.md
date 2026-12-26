@@ -20,7 +20,7 @@ flowchart TD
         agenda("Cadastro, reservas, vagas e cancelamentos<br/>AgendaSalas.cs · AgendaSalas")
     end
     subgraph disco["Persistência local opcional"]
-        arquivo("Leitura e gravação validadas<br/>ArquivoAgenda.cs")
+        arquivo("Leitura e gravação validadas, sem link final<br/>ArquivoAgenda.cs")
         json("Snapshot v1/v2 local<br/>ativos e recibos de cancelamento")
         copia("Backup validado<br/>destino exclusivo")
     end
@@ -218,7 +218,7 @@ Use `ResumosDoDia(dia, deslocamentoFuso)` para consultar, por código, a ocupaç
 Use `ArquivoAgenda.CriarBackup(origem, destino)` para copiar os bytes de um
 snapshot v1/v2 válido sem migrar nem sobrescrever um destino existente.
 Em POSIX, snapshots novos e backups são privados (modo 0600 sujeito à umask);
-controle a ACL no Windows e as permissões de arquivos antigos.
+controle a ACL no Windows e as permissões de arquivos antigos. A leitura, a gravação e o backup recusam links simbólicos/pontos de reanálise no caminho final, inclusive links pendentes. Use diretórios privados e confiáveis: a inspeção de atributos não é atômica com abertura ou renomeação e não verifica aliases físicos ou ancestrais.
 Veja o [guia do candidato 0.1.2](docs/CANDIDATO.md) para construir fontes
 reproduzíveis, incluindo biblioteca, API, frontend e testes; o exemplo de consumidor mede apenas a biblioteca. A licença
 autoral permanece indefinida; o pacote é somente para validação interna.
