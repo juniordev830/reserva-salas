@@ -827,6 +827,32 @@ public static class AgendaSalasTests
         finally { pasta.Delete(recursive: true); }
     }
 
+    private static void AlternativasDeReagendamento()
+    {
+        var agenda = NovaAgenda();
+        agenda.CadastrarRecurso("sala-b", "Sala fictícia", 6);
+        var original = agenda.Reservar("sala-A", "Pessoa fictícia", Hora(9), Hora(10), 5);
+        var outra = agenda.Reservar("sala-A", "Grupo fictício", Hora(10), Hora(11), 4);
+        agenda.Reservar("sala-b", "Grupo fictício", Hora(9), Hora(10), 4);
+        var antes = agenda.Reservas().ToArray();
+        var sugestoes = agenda.AlternativasReagendamento(original.Id, Dia, Fuso, new TimeOnly(9, 30));
+        Verificar(sugestoes.SequenceEqual(new[] {
+            new HorarioDisponivel("sala-b", Hora(10), Hora(11)),
+            new HorarioDisponivel("sala-A", Hora(11), Hora(12))
+        }), "alternativas respeitam o outro compromisso, duração, grupo e ordenação");
+        var sobreposta = agenda.AlternativasReagendamento(original.Id, Dia, Fuso, new TimeOnly(8, 30));
+        Verificar(sobreposta.First() == new HorarioDisponivel("sala-A", Hora(8, 30), Hora(9, 30)),
+            "prévia pode reutilizar parte do próprio horário");
+        Verificar(agenda.Reservas().SequenceEqual(antes), "consulta preserva todas as reservas");
+        DeveFalhar<NotSupportedException>(() => ((IList<HorarioDisponivel>)sugestoes).Clear());
+        DeveFalhar<KeyNotFoundException>(() => agenda.AlternativasReagendamento(999, Dia, Fuso));
+        DeveFalhar<ArgumentOutOfRangeException>(() =>
+            agenda.AlternativasReagendamento(original.Id, Dia, TimeSpan.FromHours(15)));
+        agenda.Cancelar(original.Id);
+        DeveFalhar<KeyNotFoundException>(() => agenda.AlternativasReagendamento(original.Id, Dia, Fuso));
+        Verificar(agenda.Reservas().Contains(outra), "outra reserva permanece intacta");
+    }
+
     public static void Executar()
     {
         JanelaForaDoCalendarioUtc();
@@ -845,6 +871,7 @@ public static class AgendaSalasTests
         PrimeiraVagaPorCapacidade();
         PrimeiraVagaAPartirDeHoraLocal();
         AlternativasDeHorarioPorSala();
+        AlternativasDeReagendamento();
         PersistenciaLocal();
         BackupValidadoEExclusivo();
         PersistenciaRecusaLinksSimbolicos();

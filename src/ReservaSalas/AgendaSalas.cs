@@ -277,9 +277,21 @@ public sealed class AgendaSalas
             .OrderBy(horario => horario.Inicio)
             .ToArray());
 
+    /// <summary>Simula reagendamento, preservando a duração e o grupo atuais.</summary>
+    public IReadOnlyList<HorarioDisponivel> AlternativasReagendamento(
+        int id, DateOnly dia, TimeSpan deslocamentoFuso, TimeOnly aPartirDe = default)
+    {
+        var atual = _reservas.Find(r => r.Id == id)
+            ?? throw new KeyNotFoundException("Reserva não encontrada.");
+        return Array.AsReadOnly(PrimeirosPorRecurso(dia, atual.Duracao, deslocamentoFuso,
+            atual.Participantes, aPartirDe, id)
+            .OrderBy(horario => horario.Inicio)
+            .ToArray());
+    }
+
     private IEnumerable<HorarioDisponivel> PrimeirosPorRecurso(
         DateOnly dia, TimeSpan duracao, TimeSpan deslocamentoFuso, int participantes,
-        TimeOnly aPartirDe)
+        TimeOnly aPartirDe, int? idExcluido = null)
     {
         if (participantes is < 1 or > 500)
             throw new ArgumentOutOfRangeException(nameof(participantes));
@@ -288,7 +300,7 @@ public sealed class AgendaSalas
         foreach (var recurso in Recursos())
         {
             if (recurso.Capacidade < participantes) continue;
-            foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao, aPartirDe))
+            foreach (var hora in CalcularHorariosLivres(recurso.Codigo, inicio, limite, duracao, aPartirDe, idExcluido))
             {
                 yield return new HorarioDisponivel(recurso.Codigo, hora, hora + duracao);
                 break;
@@ -324,7 +336,7 @@ public sealed class AgendaSalas
 
     private IEnumerable<DateTimeOffset> CalcularHorariosLivres(
         string codigo, DateTimeOffset inicio, DateTimeOffset limite, TimeSpan duracao,
-        TimeOnly aPartirDe = default)
+        TimeOnly aPartirDe = default, int? idExcluido = null)
     {
         // Compare durations before constructing instants outside the consultation window.
         var ultimoInicio = limite - inicio - duracao;
@@ -335,6 +347,7 @@ public sealed class AgendaSalas
             if (TimeOnly.FromTimeSpan(cursor.TimeOfDay) < aPartirDe) continue;
             var fim = cursor + duracao;
             if (!_reservas.Any(r =>
+                r.Id != idExcluido &&
                 r.CodigoRecurso.Equals(codigo, StringComparison.OrdinalIgnoreCase) &&
                 r.Conflita(cursor, fim)))
                 yield return cursor;
