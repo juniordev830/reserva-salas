@@ -937,10 +937,45 @@ public static class AgendaSalasTests
         Verificar(agenda.Reservas().Contains(outra), "outra reserva permanece intacta");
     }
 
+    private static void RotulosLegiveis()
+    {
+        var agenda = NovaAgenda();
+        var antes = agenda.Recursos().ToArray();
+        foreach (var invalido in new[] { "\u200B", "\u0301", "Sala\nA", "Sala\u202EABC", "Sala\u2028A", "\u0000A" })
+        {
+            DeveFalhar<ArgumentException>(() => agenda.CadastrarRecurso("nova", invalido, 2));
+            DeveFalhar<ArgumentException>(() => agenda.AtualizarRecurso("sala-A", invalido, 8));
+            DeveFalhar<ArgumentException>(() => agenda.Reservar("sala-A", invalido, Hora(9), Hora(10), 2));
+        }
+        Verificar(agenda.Recursos().SequenceEqual(antes) && agenda.Reservas().Count == 0,
+            "rótulos rejeitados preservam recursos e reservas");
+        agenda.CadastrarRecurso("nova", "Sala Cafe\u0301 👩\u200D💻", 2);
+        var reserva = agenda.Reservar("nova", "Pessoa fictícia 👩\u200D💻", Hora(9), Hora(10), 2);
+        Verificar(reserva.Id == 1, "rótulos rejeitados não consomem IDs");
+        var pasta = Path.Combine(Path.GetTempPath(), "agenda-rotulos-" + Guid.NewGuid());
+        Directory.CreateDirectory(pasta);
+        try
+        {
+            var caminho = Path.Combine(pasta, "agenda.json");
+            ArquivoAgenda.Salvar(agenda, caminho);
+            var lida = ArquivoAgenda.Carregar(caminho);
+            Verificar(lida.Recursos().SequenceEqual(agenda.Recursos()) && lida.Reservas().SequenceEqual(agenda.Reservas()),
+                "acentos compostos e emojis com junção preservados");
+            // A malformed preexisting snapshot is rejected without rewriting it.
+            var invalido = """{"Versao":1,"Recursos":[{"Codigo":"sala","Descricao":"\u200B","Capacidade":2}],"Reservas":[]}""";
+            File.WriteAllText(caminho, invalido);
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Carregar(caminho));
+            DeveFalhar<InvalidDataException>(() => ArquivoAgenda.Inspecionar(caminho));
+            Verificar(File.ReadAllText(caminho) == invalido, "snapshot inválido preservado byte a byte");
+        }
+        finally { Directory.Delete(pasta, true); }
+    }
+
     public static void Executar()
     {
         JanelaForaDoCalendarioUtc();
         CadastroDeRecursos();
+        RotulosLegiveis();
         AtualizacaoDeRecursoPreservaAsReservas();
         ReagendamentoComGrupoAtualizado();
         CriacaoEConflitos();

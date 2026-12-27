@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using ReservaSalas;
 using ReservaSalas.Api;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -56,7 +57,7 @@ var api = app.MapGroup("/api").RequireAuthorization();
 api.MapGet("/rooms", async (BookingDb db, CancellationToken ct) =>
     Results.Ok(await db.Rooms.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct)));
 api.MapPost("/rooms", async (RoomInput input, BookingDb db, CancellationToken ct) => {
-    if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 120 || input.Name.Any(char.IsControl) || input.Capacity is < 1 or > 10000) return Results.BadRequest(new { error = "Invalid room" });
+    if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 120 || !TextoAgenda.RotuloLegivel(input.Name) || input.Capacity is < 1 or > 10000) return Results.BadRequest(new { error = "Invalid room" });
     var room = new Room { Name = input.Name.Trim(), Capacity = input.Capacity, Active = true };
     if (await db.Rooms.AnyAsync(r => r.Name == room.Name, ct)) return Results.Conflict(new { error = "Room name already exists" });
     db.Rooms.Add(room);

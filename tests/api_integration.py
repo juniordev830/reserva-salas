@@ -68,7 +68,11 @@ for subject in (None, "", " ", "ana\x00", "a" * 201):
     invalid = token(subject, role="admin")
     assert call("GET", "rooms", bearer=invalid)[0] == 403, repr(subject)
     assert call("POST", "rooms", data=room, bearer=invalid)[0] == 403, repr(subject)
-assert call("POST", "rooms", "admin", dict(name="Sala\x00A", capacity=4))[0] == 400
+status, rooms_before = call("GET", "rooms", "admin")
+assert status == 200
+for name in ("Sala\x00A", "\u200B", "\u0301", "Sala\nA", "Sala\u202EABC", "Sala\u2028A"):
+    assert call("POST", "rooms", "admin", dict(name=name, capacity=4))[0] == 400, repr(name)
+assert call("GET", "rooms", "admin") == (200, rooms_before)
 # Reject ambiguous subject, rather than selecting the first of two identities.
 ambiguous = token("ana", role="admin", extra_claims={"nameid": "beto"})
 assert call("GET", "rooms", bearer=ambiguous)[0] == 403
