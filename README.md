@@ -17,7 +17,7 @@ flowchart TD
     end
     subgraph regras["Núcleos independentes"]
         legado("Reservas simples e conflitos<br/>Domain.cs · ReservaService")
-        agenda("Cadastro, reservas, vagas e prévia de reagendamento<br/>AgendaSalas.cs · AgendaSalas")
+        agenda("Cadastro, rótulos legíveis, vagas e prévia de reagendamento<br/>AgendaSalas.cs · AgendaSalas")
     end
     subgraph disco["Persistência local opcional"]
         arquivo("Leitura, inspeção e gravação validadas, sem link final<br/>ArquivoAgenda.cs")
@@ -58,7 +58,7 @@ No código: [núcleo legado](src/ReservaSalas/Domain.cs),
 [agenda detalhada](src/ReservaSalas/AgendaSalas.cs) e
 [snapshots locais](src/ReservaSalas/ArquivoAgenda.cs).
 A persistência em JSON é usada pela agenda detalhada, não pelo núcleo legado.
-A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/ReservaSalas.Api/InitialSchema.cs) separado; não replica os horários, lotações ou recibos da biblioteca. A API exige o público JWT exato (inclusive maiúsculas e barra final) e sujeito inequívoco, e limita cancelamentos ao próprio responsável ou administrador. Cancelamento alheio e inexistente retornam 404.
+A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/ReservaSalas.Api/InitialSchema.cs) separado; não replica os horários, lotações ou recibos da biblioteca. A API exige o público JWT exato (inclusive maiúsculas e barra final) e sujeito inequívoco, e limita cancelamentos ao próprio responsável ou administrador. Cancelamento alheio e inexistente retornam 404. O cadastro de salas da API compartilha a validação textual de rótulos legíveis com a biblioteca, sem alterar seus limites de lotação.
 
 ## Funcionalidades da agenda detalhada
 
@@ -68,7 +68,7 @@ A [API web](src/ReservaSalas.Api/Program.cs) usa o [esquema PostgreSQL](src/Rese
 - Na agenda detalhada, `Cancelar(id)` libera o horário e registra um recibo mínimo; `Cancelamentos()` consulta os recibos por ID, separados das reservas ativas. Cada recibo conserva ID, código do recurso e intervalo originalmente reservado, sem nome do responsável nem quantidade de participantes. O cancelamento repetido é rejeitado e o histórico continua acessível mesmo se o recurso for removido. O núcleo legado continua removendo reservas em memória, sem histórico persistente.
 - A agenda detalhada move uma reserva para outro recurso via `Reagendar(id, novoRecurso, inicio, fim)`. O ID, o responsável e os participantes são preservados. Se o destino estiver ocupado ou não tiver capacidade suficiente, a reserva original permanece intacta.
 - Consulta de horários livres em intervalos de 30 minutos e resumo de ocupação.
-- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes. Ao carregar, arquivo ou pasta inexistente inicia uma agenda vazia; uma pasta no lugar do arquivo ou falta de acesso é erro de leitura, não uma agenda vazia. Descrições de recursos e nomes de responsáveis com caracteres Unicode incompletos são rejeitados antes de alterar a agenda; acentos e emojis válidos são preservados no JSON. Campos desconhecidos ou repetidos são rejeitados ao carregar, inclusive dentro de recursos, reservas e cancelamentos, para evitar alterações silenciosas de metadados.
+- Persistência local em JSON versionado, com gravação atômica e limite de 1 MB. Novos snapshots preservam o próximo ID, mesmo após cancelamentos; arquivos antigos continuam legíveis e retomam a sequência a partir das reservas presentes. Ao carregar, arquivo ou pasta inexistente inicia uma agenda vazia; uma pasta no lugar do arquivo ou falta de acesso é erro de leitura, não uma agenda vazia. Descrições de recursos e nomes de responsáveis devem conter pelo menos uma letra, número, sinal de pontuação ou símbolo. Unicode incompleto, controles, separadores de linha/parágrafo e controles explícitos de direção são rejeitados antes de alterar a agenda ou carregar snapshots; acentos combinados, caracteres válidos de escrita e emojis com junção são preservados. Registros antigos com esses rótulos inválidos precisam ser corrigidos numa cópia antes da restauração; o original não é modificado. Campos desconhecidos ou repetidos são rejeitados ao carregar, inclusive dentro de recursos, reservas e cancelamentos, para evitar alterações silenciosas de metadados.
 
 ### Compatibilidade dos snapshots
 
